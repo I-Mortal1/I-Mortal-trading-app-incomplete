@@ -1,0 +1,205 @@
+/* Shared subdued artwork across auth, wallet, drawers and dialogs. Never filter
+   a whole UI container: that would also invert logos, QR codes, charts and video. */
+:root{
+ --ui-art:url('/images/ui/Background_login/background1.png');
+ --ui-wash:rgba(18,35,53,.94);--ui-panel-wash:#23374e;--ui-surface-wash:rgba(35,55,78,.96);
+ --ui-text:#f3f7ff;--ui-muted:#bfcee0;--ui-canvas:#23374e;
+ --ui-surface:linear-gradient(var(--ui-surface-wash),var(--ui-surface-wash)),var(--ui-art);
+ --bg:var(--ui-canvas);--text:var(--ui-text);--muted:var(--ui-muted);--panel:#23374e;--field:#304c69;
+ color-scheme:dark;
+}
+:root[data-theme='light']{
+ --ui-wash:rgba(253,254,255,.91);--ui-panel-wash:#f7faff;--ui-surface-wash:rgba(247,250,255,.96);
+ --ui-text:#18385f;--ui-muted:#465f7b;--ui-canvas:#fbfdff;
+ --bg:var(--ui-canvas);--text:var(--ui-text);--muted:var(--ui-muted);--panel:#f7faff;--field:#eaf1f9;
+ color-scheme:light;
+}
+body{background-color:var(--ui-canvas);background-image:none;color:var(--ui-text)}
+:is(.site-background,.wallet-background){background-color:var(--ui-canvas)!important;background-image:linear-gradient(var(--ui-wash),var(--ui-wash)),var(--ui-art)!important;background-blend-mode:normal!important;background-size:100% 100%,cover!important;background-position:center!important;background-repeat:no-repeat!important}
+:is(.site-background,.wallet-background) img{visibility:hidden}
+:is(.site-background,.wallet-background)::after{background:none!important}
+/* Background is painted on each scroll container, so it covers its full box. */
+:root :is(.access-panel,body.has-login-background .introduction,.asset-card,.platform-counters,.token-panel,.performance-card,.performance-summary,.performance-stats,.performance-chart,.coin-chart,.coin-panel,.coin-action-bar,.holdings-panel,.inference-market-card,.inference-crawler-panel,.nav-menu,.settings-drawer,.settings-detail,.settings-menu,.wallet-select-menu,.market-search-header,.bankr-composer,.bankr-keyboard-keys,.mobile-bottom-nav,dialog){
+ background-color:var(--ui-panel-wash)!important;background-image:none!important;
+ background-blend-mode:normal!important;background-size:auto!important;
+ background-position:left top!important;background-repeat:no-repeat!important;
+ color:var(--ui-text);--settings-wash:var(--ui-panel-wash);
+}
+:root :is(.access-panel,body.has-login-background .introduction,.asset-card,.settings-drawer,.settings-detail,dialog)::before{display:none!important}
+:root .wallet-redesign #account-recovery-dialog{color:var(--ui-text)}
+:root .wallet-redesign :is(.market-search-header,#search-dialog) :is(#search-title,#market-search-close){color:var(--ui-text)!important}
+:root .wallet-redesign #search-dialog .market-search-submit .icon{color:var(--ui-text)!important}
+:root .wallet-redesign .bankr-keyboard-keys .bankr-key{color:var(--ui-text);background:var(--field)}
+:root #intro-screen,:root #intro-screen::backdrop{background:#000!important;background-image:none!important;color-scheme:dark}
+/* Keep the actual video, token/brand logos and QR payloads unchanged. */
+.recovery-network-coverage{margin:18px 0;padding:16px;border-radius:14px;background:rgba(124,167,209,.12)}
+.recovery-network-coverage summary{cursor:pointer;font-weight:700;line-height:1.6}
+.recovery-network-coverage ul{padding-left:20px;max-height:300px;overflow:auto;overscroll-behavior:contain}
+.recovery-network-coverage li{margin-bottom:12px;overflow-wrap:anywhere}
+:root :is(#wallet-owner-label,#performance-owner,.performance-page .eyebrow){color:var(--ui-text)!important}
+
+:root .wallet-redesign .carousel-action .action-disc,:root .wallet-redesign .carousel-action .action-disc .icon{color:#18385f!important}
+:root .wallet-redesign .account-hero .balance-label{color:var(--ui-text)!important}
+:root .platform-counters{color:var(--ui-text)!important}
+:root .platform-counters p{color:var(--ui-muted)!important}
+@media(max-width:720px){.recovery-network-coverage ul{scrollbar-width:none}.recovery-network-coverage ul::-webkit-scrollbar{display:none}}
+
+.recovery-requirement .recovery-support-notice{display:block;margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#fff1ed;color:#800000!important;font-weight:800;line-height:1.6}
+.recovery-support-notice strong{color:inherit;font-weight:800}
+
+/* Coin profiles: opposite, translucent inverted cards in both themes. */
+:root #coin-dialog [data-coin-section]{
+ --coin-card-ink:#18385f;--text:#18385f;--muted:#18385f;--line:#18385f30;--field:#b9d5ee70;--coin-chart-stroke:#28558a;
+ position:relative;isolation:isolate;color:var(--coin-card-ink)!important;
+ background-color:rgba(242,248,255,.78)!important;background-image:none!important;
+ box-shadow:0 2px 4px #07172b38;border-radius:16px;padding:18px;
+}
+:root #coin-dialog [data-coin-section]::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+ background-image:var(--ui-art);background-size:cover;background-position:left top;
+ filter:invert(1);opacity:.14;
+}
+:root[data-theme=light] #coin-dialog [data-coin-section]{
+ --coin-card-ink:#fff;--text:#fff;--muted:#fff;--line:#ffffff35;--field:#31557580;--coin-chart-stroke:#b4d8ff;
+ background-color:rgba(16,41,71,.80)!important;
+}
+:root #coin-dialog [data-coin-section] :is(h3,small,strong,p,span,dt,dd,a,.muted){color:var(--coin-card-ink)!important}
+:root #coin-dialog .coin-chart-section .coin-chart{background:transparent!important;background-image:none!important;color:inherit!important;--muted:var(--coin-card-ink);--coin-chart-stroke:#28558a}
+:root[data-theme=light] #coin-dialog .coin-chart-section .coin-chart{--coin-chart-stroke:#b4d8ff}
+:root #coin-dialog .coin-chart-section #coin-price-axis text{fill:var(--coin-card-ink)}
+:root #coin-dialog .coin-chart-section .coin-range-buttons button{color:var(--coin-card-ink)!important;background:var(--field)!important}
+:root #coin-dialog .coin-chart-section .coin-range-buttons button[aria-pressed=true]{background:#8fbdeca0!important}
+
+/* Explicit icon choices preserve the theme controls' accessible names. */
+.theme-choice-icon{display:block;width:23px;height:23px;margin:auto;pointer-events:none}
+[data-theme-choice=light],[data-theme-choice=dark]{min-width:44px;min-height:44px;display:inline-grid;place-items:center}
+:root a.social-link[href="https://github.com/I-Mortal1"],:root a.social-link[href="https://github.com/I-Mortal1"]:is(:hover,:active,:focus){background:#fff!important;background-image:none!important;color:#18385f!important}
+:root a.social-link[href="https://github.com/I-Mortal1"]::before{background:none!important}
+/* Light-mode account figures use a bright surface and dark neutral labels. */
+:root[data-theme=light] .wallet-redesign .account-hero :is(.balance,.daily-return){background:rgba(255,255,255,.92);color:#18385f}
+:root[data-theme=light] .wallet-redesign .account-hero :is(#balance-symbol,#balance-currency,#daily-pnl,#daily-percent,.daily-return span){color:#18385f}
+
+/* Navigation uses an opaque surface so text stays defined in WebKit and Chromium. */
+:root body.wallet-redesign #nav-menu,
+:root body.wallet-redesign #coin-dialog :is(.coin-action-bar,#coin-more-menu,#coin-more),
+:root body.wallet-redesign #coin-dialog #coin-more-menu button{
+ background-color:var(--ui-panel-wash)!important;
+ background-image:none!important;
+ background-blend-mode:normal!important;
+ backdrop-filter:none;-webkit-backdrop-filter:none;
+ isolation:isolate;
+}
+:root body.wallet-redesign #nav-menu::before,
+:root body.wallet-redesign #coin-dialog :is(.coin-action-bar,#coin-more-menu,#coin-more)::before,
+:root body.wallet-redesign #coin-dialog #coin-more-menu button::before{
+ display:none;
+}
+:root body.wallet-redesign #coin-dialog :is(#coin-more,#coin-more-menu button){position:relative}
+
+/* Older per-dialog styles must not reintroduce scaled artwork over controls. */
+:root[data-theme] body.wallet-redesign :is(#swap-dialog,#transaction-dialog,#bot-dialog,#search-dialog,
+#inference-service-dialog,#inference-provider-dialog,#inference-policy-dialog,
+#inference-review-dialog,#inference-register-dialog,#inference-list-dialog,#inference-read-dialog,
+#exchange-dialog,#settings-dialog,#settings-detail-dialog,#payment-dialog,#coin-dialog,
+#bankr-dialog,#bankr-club-dialog,#bankr-account-dialog,#account-recovery-dialog){
+ background-color:var(--ui-panel-wash)!important;background-image:none!important;
+ background-blend-mode:normal!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+:root :is(.access-panel,.asset-card,.settings-drawer,.settings-detail,.nav-menu,.coin-panel,.coin-action-bar,dialog){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root #coin-dialog [data-coin-section]::before{display:none}
+
+/* Subtle foreground texture is independent of the quieter page artwork.
+   Explicit wallet selectors also cover the actual holdings card and settings
+   layers; these must win over older per-page image and light-theme rules. */
+:root[data-theme] body.wallet-redesign :is(.holdings-card,.platform-counters,.settings-drawer,.settings-detail,.settings-menu,.nav-menu,.wallet-select-menu),
+:root[data-theme] body :is(.access-panel,.holdings-card,.platform-counters,.settings-drawer,
+.settings-detail,.settings-menu,.nav-menu,.wallet-select-menu,dialog),
+:root[data-theme] body.wallet-redesign :is(#swap-dialog,#transaction-dialog,#bot-dialog,#search-dialog,
+#inference-service-dialog,#inference-provider-dialog,#inference-policy-dialog,
+#inference-review-dialog,#inference-register-dialog,#inference-list-dialog,#inference-read-dialog,
+#exchange-dialog,#settings-dialog,#settings-detail-dialog,#payment-dialog,#coin-dialog,
+#bankr-dialog,#bankr-club-dialog,#bankr-account-dialog,#account-recovery-dialog){
+ background-color:var(--ui-panel-wash)!important;
+ background-image:var(--ui-surface)!important;background-blend-mode:normal!important;
+ background-size:100% 100%,cover!important;background-position:center!important;
+ background-repeat:no-repeat!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ border-color:var(--line);box-shadow:0 4px 18px rgba(7,23,43,.14);
+}
+/* The icon toolbar floats directly on the page; individual controls keep their
+   existing touch targets, focus outlines and hover states. */
+:root body .wallet-header .header-right{
+ background:transparent!important;box-shadow:none!important;border:0;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+:root body .wallet-header .header-right::before{display:none!important}
+/* Icon-only controls retain a fixed centre at every viewport size. Labels in
+   mixed icon/text rows keep their existing layout. Shared by web/native exports. */
+:root body :is(button,a).icon-button{display:inline-grid!important;place-items:center!important;align-content:center!important;justify-content:center!important;line-height:1}
+:root body :is(button,a).icon-button>:is(svg,img,.icon){display:block;margin:0!important;flex-shrink:0;align-self:center;justify-self:center}
+:root body .carousel-action .action-disc{display:grid;place-items:center;flex-shrink:0;line-height:1}
+:root body .carousel-action .action-disc>:is(svg,img,.icon){display:block;margin:0;align-self:center;justify-self:center;flex-shrink:0}
+
+/* One translucent textured glass recipe for foreground surfaces. Artwork is a
+   low-opacity layer; WebKit backdrop blur remains active behind the surface. */
+:root[data-theme]{--wallet-glass:rgba(24,42,62,.58);--wallet-glass-ink:#eff4fc}
+:root[data-theme=light]{--wallet-glass:rgba(245,249,255,.60);--wallet-glass-ink:#18304c}
+:root[data-theme] body.wallet-redesign :is(dialog,#nav-menu,.mobile-persistent-nav,.coin-panel,.coin-action-bar,#coin-more-menu,.native-preview-notice),
+:root[data-theme] body.wallet-redesign .wallet-header .header-right.mobile-persistent-nav{
+ background-color:var(--wallet-glass)!important;
+ background-image:linear-gradient(var(--wallet-glass),var(--wallet-glass)),var(--ui-art)!important;
+ background-size:100% 100%,cover!important;background-position:center!important;background-blend-mode:normal!important;
+ backdrop-filter:blur(18px) saturate(120%)!important;-webkit-backdrop-filter:blur(18px) saturate(120%)!important;
+ border:0!important;outline:0!important;box-shadow:0 6px 22px #07172b26!important;color:var(--wallet-glass-ink)!important;
+ background-clip:padding-box!important;isolation:isolate;
+}
+:root[data-theme] body.wallet-redesign :is(dialog,#nav-menu,.coin-panel,.coin-action-bar,#coin-more-menu)::before,
+:root[data-theme] body.wallet-redesign .mobile-persistent-nav::before{display:none!important}
+:root[data-theme] body.wallet-redesign :is(#swap-dialog .swap-card,#coin-more,#coin-more-menu button){background:transparent!important;background-image:none!important;border:0!important;box-shadow:none!important}
+:root[data-theme] body.wallet-redesign dialog::backdrop{background:rgba(5,15,27,.18)!important}
+:root[data-theme] body.wallet-redesign :is(button,a){-webkit-tap-highlight-color:transparent}
+:root[data-theme] body.wallet-redesign :is(button,a):focus:not(:focus-visible){outline:0!important;box-shadow:none!important}
+:root[data-theme] body.wallet-redesign :is(button,a):focus-visible{outline:1px solid currentColor!important;outline-offset:3px;box-shadow:none!important}
+:root[data-theme] body.wallet-redesign #intro-screen,:root[data-theme] body.wallet-redesign #intro-screen::backdrop{background:#000!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(max-width:650px),(hover:none) and (pointer:coarse){
+ :root[data-theme] body.wallet-redesign #coin-dialog{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);padding-bottom:0!important;display:flex;flex-direction:column}
+ :root[data-theme] body.wallet-redesign #coin-dialog:not([open]){display:none}
+ :root[data-theme] body.wallet-redesign #coin-dialog .coin-scroll{flex:1;min-height:0;overflow:auto;padding-bottom:14px}
+ :root[data-theme] body.wallet-redesign #coin-dialog .coin-action-bar{position:relative!important;inset:auto!important;flex-shrink:0;margin-top:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom));margin-bottom:88px}
+ :root[data-theme] body.wallet-redesign #coin-dialog .native-dialog-note{flex-shrink:0}
+}
+
+:root[data-theme] body.wallet-redesign :is(dialog,#nav-menu,.mobile-persistent-nav,.coin-panel,.coin-action-bar,#coin-more-menu,.native-preview-notice),:root[data-theme] body.wallet-redesign .wallet-header .header-right.mobile-persistent-nav{background-image:none!important}
+:root[data-theme] body.wallet-redesign .coin-panel{position:relative}
+:root[data-theme] body.wallet-redesign :is(dialog,#nav-menu,.mobile-persistent-nav,.coin-panel,.coin-action-bar,#coin-more-menu)::before{content:'';display:block!important;position:absolute;inset:0;border-radius:inherit;background:var(--ui-art) center/cover no-repeat;opacity:.055;z-index:-1;pointer-events:none}
+:root[data-theme] body.wallet-redesign #intro-screen::before{display:none!important}
+
+:root[data-theme] body.wallet-redesign #coin-dialog [data-coin-section]{background-color:var(--wallet-glass)!important;background-image:none!important;color:var(--wallet-glass-ink)!important;--coin-card-ink:var(--wallet-glass-ink);border:0!important;box-shadow:none!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
+:root[data-theme] body.wallet-redesign #coin-dialog [data-coin-section]::before{display:block!important;opacity:.055}
+
+/* Settings owns a stationary full-height surface. Only its content scrolls;
+   neither the texture layer nor the original persistent dock is in that scroller. */
+:root[data-theme] body.wallet-redesign #settings-dialog{position:fixed!important;display:flex;flex-direction:column;overflow:hidden!important;clip-path:none;box-sizing:border-box;padding-bottom:0!important}
+:root[data-theme] body.wallet-redesign #settings-dialog:not([open]){display:none}
+:root[data-theme] body.wallet-redesign #settings-dialog>.settings-top,:root[data-theme] body.wallet-redesign #settings-dialog>.native-dialog-note{flex:0 0 auto}
+:root[data-theme] body.wallet-redesign #settings-dialog>.settings-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(120px + env(safe-area-inset-bottom));scrollbar-width:thin;scrollbar-color:#8ebcf2 transparent}
+:root[data-theme] body.wallet-redesign #settings-dialog::before{position:absolute;inset:0;background-attachment:local;pointer-events:none}
+/* The dock uses a lighter wash than dialogs, with a separate faint texture. */
+:root[data-theme] body.wallet-redesign .header-right.mobile-persistent-nav,
+:root[data-theme] body.wallet-redesign .wallet-header .header-right.mobile-persistent-nav{
+ background-color:rgba(24,42,62,.18)!important;background-image:none!important;
+ backdrop-filter:blur(18px) saturate(115%)!important;-webkit-backdrop-filter:blur(18px) saturate(115%)!important;
+ box-shadow:0 -1px 8px #07172b18!important;border:0!important;
+}
+:root[data-theme=light] body.wallet-redesign .header-right.mobile-persistent-nav,
+:root[data-theme=light] body.wallet-redesign .wallet-header .header-right.mobile-persistent-nav{background-color:rgba(245,249,255,.22)!important}
+:root[data-theme] body.wallet-redesign .header-right.mobile-persistent-nav::before{opacity:.035!important}
+:root[data-theme] body.wallet-redesign .market-token-actions{position:relative;isolation:isolate;background:var(--wallet-glass)!important;background-image:none!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:0;box-shadow:none}
+:root[data-theme] body.wallet-redesign .market-token-actions::before{content:'';position:absolute;inset:0;background:var(--ui-art) center/cover;opacity:.055;z-index:-1;border-radius:inherit;pointer-events:none}
+
+:root[data-theme] body.wallet-redesign #settings-dialog>.settings-identity,:root[data-theme] body.wallet-redesign #settings-dialog>#account-options{flex:0 0 auto}
+
+/* Hide the mobile Settings scrollbar without disabling touch scrolling. */
+@media(max-width:650px),(hover:none) and (pointer:coarse){
+ :root[data-theme] body.wallet-redesign #settings-dialog,:root[data-theme] body.wallet-redesign #settings-dialog>.settings-scroll{scrollbar-width:none!important;-ms-overflow-style:none}
+ :root[data-theme] body.wallet-redesign #settings-dialog::-webkit-scrollbar,:root[data-theme] body.wallet-redesign #settings-dialog>.settings-scroll::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}
+}

@@ -1,0 +1,16 @@
+// Include in the FINAL application's Release configuration, before code signing.
+// This repository is a Swift package; it cannot apply Xcode host settings itself.
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_COMPILATION_MODE = wholemodule
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+STRIP_INSTALLED_PRODUCT = YES
+STRIP_STYLE = non-global
+STRIP_SWIFT_SYMBOLS = YES
+COPY_PHASE_STRIP = YES
+ENABLE_TESTABILITY = NO
+// Preserve app/framework exported entry points; archive matching dSYMs privately.
+// Hide non-exported C/Objective-C symbols and remove unreachable release code.
+GCC_SYMBOLS_PRIVATE_EXTERN = YES
+DEAD_CODE_STRIPPING = YES
+// Keep runtime reflection metadata unchanged until a transformed Xcode archive
+// passes Keychain/biometric/serialization tests; without-names is not enabled here.

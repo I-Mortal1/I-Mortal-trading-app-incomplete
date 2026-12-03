@@ -1,0 +1,21 @@
+[package]
+name = "I_Mortal_clock_verifier"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94.1"
+publish = false
+
+[lib]
+name = "i_mortal_clock_verifier"
+path = "src/lib.rs"
+
+[dependencies]
+roughenough-client = { git = "https://github.com/int08h/roughenough", rev = "04ca59bf321b46b650574aa9e67900f1a9c216a5", default-features = false }
+roughenough-protocol = { git = "https://github.com/int08h/roughenough", rev = "04ca59bf321b46b650574aa9e67900f1a9c216a5", default-features = false }
+
+[profile.release]
+debug = 0
+strip = "symbols"
+lto = "thin"
+codegen-units = 1
+panic = "abort"

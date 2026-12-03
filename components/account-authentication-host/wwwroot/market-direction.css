@@ -1,0 +1,23 @@
+:root{--gain-color:#26a69a;--loss-color:#ef5350}
+[data-theme=dark],html.dark,body.dark{--gain-color:#26a69a;--loss-color:#ef5350}
+body [data-direction=up]{color:var(--gain-color)!important}
+body [data-direction=down]{color:var(--loss-color)!important}
+body svg [data-direction=up]{stroke:var(--gain-color)!important}
+body svg [data-direction=down]{stroke:var(--loss-color)!important}
+body svg circle[data-direction=up]{fill:var(--gain-color)!important}
+body svg circle[data-direction=down]{fill:var(--loss-color)!important}
+.action-scroll-track{height:3px;margin:-9px 2px 16px;border-radius:8px;background:rgba(62,139,224,.13);overflow:hidden;pointer-events:none}
+.action-scroll-thumb{height:100%;background:#499be9;border-radius:8px;min-width:16px;will-change:transform}
+.action-scroll-track[hidden]{display:none}
+/* Coin cards use the opposite theme; override their fixed text ink explicitly. */
+:root #coin-dialog [data-coin-section]{--gain-color:#26a69a;--loss-color:#ef5350}
+:root[data-theme=light] #coin-dialog [data-coin-section]{--gain-color:#26a69a;--loss-color:#ef5350}
+:root #coin-dialog [data-coin-section] [data-direction=up]{color:var(--gain-color)!important}
+:root #coin-dialog [data-coin-section] [data-direction=down]{color:var(--loss-color)!important}
+
+/* TradingView Lightweight Charts up/down palette; consistent in both themes. */
+:root .market-up{color:#26a69a!important}
+:root .market-down{color:#ef5350!important}
+/* White wash is confined to the plot, below all plotted content. */
+:root #coin-dialog .coin-chart,:root .performance-page .performance-chart{isolation:isolate;position:relative}
+:root #coin-dialog .coin-chart::before,:root .performance-page .performance-chart::before{content:"";display:block!important;position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.24)!important;opacity:1!important;z-index:-1;pointer-events:none}

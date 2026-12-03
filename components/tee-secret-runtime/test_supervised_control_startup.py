@@ -1,0 +1,44 @@
+"""Public-only strict native config decoder checks; no runtime admission."""
+import hashlib,json,os,subprocess,tempfile,uuid
+from pathlib import Path
+BASE=Path(__file__).resolve().parent;ROOT=BASE.parents[1]
+def main():
+    raise SystemExit('I_Mortal_PREBUILD_SECURITY_DENIED')
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    assert os.geteuid()!=0
+    sources=['projection_wait.c','projection_startup.c','receiver_projection_bootstrap.c','receiver_principal_factory.c','receiver_principal.c','receiver_node_relay.c','receiver_control_client.c','receiver_control_client_codec.c','receiver_control.c','receiver_control_codec.c','receiver_export.c','receiver_challenge.c','receiver_stream.c','provider_supervisor.c','provider_spawn.c','provider_watchdog.c','receiver_lease.c','receiver_result_ipc.c','receiver_result.c','receiver_bundle.c','receiver_operation.c','receiver_message.c','receiver_peers.c','receiver_peer_idle.c','provider_admission.c','registry_receipt.c','runtime_guard.c','control_startup.c','control_bootstrap_input.c','control_bootstrap.c','receiver_role_group.c','provider_group.c']
+    names=sources+['receiver_role_group.h','provider_group.h','provider_spawn.h','control_startup.h','projection_startup.h','projection_wait.h','receiver_projection_bootstrap.h','control_bootstrap_input.h','control_bootstrap.h','receiver_principal.h','receiver_control.h','receiver_result.h','provider_admission.h','registry_receipt.h','runtime_guard.h','tests/test_supervised_control_startup.c','test_supervised_control_startup.py']
+    snapshot=lambda:{n:hashlib.sha256((BASE/n).read_bytes()).hexdigest() for n in names}
+    pins=snapshot();env={'PATH':'/usr/bin:/bin','LC_ALL':'C'}
+    flags=['-I.','-std=c11','-O2','-g0','-Wall','-Wextra','-Wpedantic','-Werror','-fPIC','-fvisibility=hidden','-fstack-protector-strong','-D_FORTIFY_SOURCE=3','-ffile-prefix-map='+str(BASE)+'=/src']
+    def run(args):
+        r=subprocess.run(args,cwd=BASE,env=env,capture_output=True,text=True,timeout=60)
+        if r.returncode:raise RuntimeError('CONTROL_BOOTSTRAP_CHECK_FAILED:'+r.stderr[:1800])
+    keys=[ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo) for _ in range(4)]
+    data=bytearray(2416);data[:8]=b'IMCF0001';data[8:12]=(1000).to_bytes(4,'big');data[16:48]=bytes([99])*32
+    claim=bytearray(352);claim[:8]=(1000).to_bytes(8,'big');claim[8:16]=claim[:8]
+    for start,value in [(16,12),(48,13),(80,1),(112,2),(144,3),(176,4),(208,5),(256,6),(288,8),(320,9)]:claim[start:start+32]=bytes([value])*32
+    claim[240:256]=uuid.UUID('07070707-0707-0707-0707-070707070707').bytes;data[48:400]=claim
+    for i in range(5):
+        offset=400+i*96
+        for at,value in [(0,1),(4,1 if i==2 else 2),(8,100),(12,101+i),(16,1000),(20,1000),(24,1000),(28,1000)]:data[offset+at:offset+at+4]=value.to_bytes(4,'big')
+        data[offset+32:offset+40]=(9).to_bytes(8,'big');data[offset+40:offset+48]=(100+i).to_bytes(8,'big');data[offset+48:offset+80]=claim[48:80]
+    for i in range(2):
+        offset=880+i*144;data[offset:offset+4]=(i+1).to_bytes(4,'big');data[offset+8:offset+16]=(1).to_bytes(8,'big');data[offset+16:offset+48]=hashlib.sha256(keys[i]).digest();data[offset+48:offset+139]=keys[i]
+    for i,name in enumerate(['result','principal']):
+        offset=1168+i*624;version=('projects/fixture/locations/global/keyRings/fixture/cryptoKeys/'+name+'/cryptoKeyVersions/1').encode();data[offset:offset+91]=keys[i+2];data[offset+96:offset+98]=len(version).to_bytes(2,'big');data[offset+98:offset+98+len(version)]=version
+    with tempfile.TemporaryDirectory(prefix='imortal-control-bootstrap-') as tmp:
+        work=Path(tmp);public=work/'public.bin';public.write_bytes(data);exe=work/'tests'
+        run(['cc',*flags,'-fanalyzer',*sources,'tests/test_supervised_control_startup.c','-lcrypto','-pie','-Wl,-z,relro,-z,now,-z,noexecstack','-o',str(exe)])
+        for _ in range(2):
+            for case in range(9):run([str(exe),str(public),str(case)])
+        archives=[]
+        for i in range(2):
+            obj=work/'control_startup.o';archive=work/(str(i)+'.a');run(['cc',*flags,'-c','control_startup.c','-o',str(obj)]);run(['strip','--strip-debug',str(obj)]);run(['ar','rcsD',str(archive),str(obj)]);archives.append(archive.read_bytes())
+        assert archives[0]==archives[1]
+    assert pins==snapshot();out=ROOT/'artifacts/supervised-control-startup-20261102';out.mkdir(exist_ok=True)
+    (out/'control-startup.review-only.a').write_bytes(archives[0])
+    report=dict(real_clone3_pidfd_supervision=True,node_and_principal_are_test_stubs=True,guardian_ports_are_test_stubs=True,full_live_three_role_runtime_accepted=False,scope='supervised-native-control-startup-with-stub-node-principal-and-guardian',source_sha256=pins,scenario_cases_per_run=9,runs=2,total_scenario_cases=18,shared_deadline_before_after_guard_tested=False,prior_entry_deadline_evidence="artifacts/control-entry-startup-20261102/review.json",supervisor_timeout_retires_blocked_control_tested=True,signature_admission_not_claimed=True,unsigned_projection_factory_only_test=True,kernel_socket_profiles_checked=True,sealed_fd9_digest_and_policy_checked=True,post_callback_revalidation_tested=False,actual_canonical_p256_public_key_validation=True,distinct_four_signers_required=True,archive_reproducible=True,archive_sha256=hashlib.sha256(archives[0]).hexdigest(),archive_installed=False,sealed_fd9_reader_software_integrated=True,actual_control_host_accepted=False,kernel_profiles_and_independent_enrollment_accepted=False,full_identifier_obfuscation=False,all_five_platforms_accepted=False,credentials_accessed=False,cloud_resources_modified=False,trading_model_modified=False,production_ready=False,live_signing_enabled=False)
+    (out/'review.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))
+if __name__=='__main__':main()

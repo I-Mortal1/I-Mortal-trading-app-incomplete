@@ -1,0 +1,61 @@
+#define _GNU_SOURCE
+#include "receiver_exec.h"
+#include <assert.h>
+#include <fcntl.h>
+#include <openssl/evp.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <errno.h>
+#include <unistd.h>
+static void hashfd(int fd,unsigned char result[32]){
+    EVP_MD_CTX *ctx=EVP_MD_CTX_new();assert(ctx&&EVP_DigestInit_ex(ctx,EVP_sha256(),NULL)==1);
+    unsigned char buf[16384];unsigned length=0;off_t offset=0;ssize_t n;
+    while((n=pread(fd,buf,sizeof(buf),offset))>0){assert(EVP_DigestUpdate(ctx,buf,(size_t)n)==1);offset+=n;}
+    assert(!n&&EVP_DigestFinal_ex(ctx,result,&length)==1&&length==32);EVP_MD_CTX_free(ctx);
+}
+int main(int argc,char **argv){
+    assert(argc==3);int mode=atoi(argv[2]);int source=open(argv[1],O_RDONLY|O_CLOEXEC);assert(source==3);
+    int executable=memfd_create("public-executable",MFD_CLOEXEC|MFD_ALLOW_SEALING);assert(executable==4);
+    unsigned char buffer[16384],exe[32],boot[32];ssize_t n;
+    while((n=read(source,buffer,sizeof(buffer)))>0)assert(write(executable,buffer,(size_t)n)==n);
+    assert(!n);close(source);assert(dup3(executable,3,O_CLOEXEC)==3);close(executable);
+    int script=memfd_create("public-bootstrap",MFD_ALLOW_SEALING);assert(script==4);
+    const char *text="import assert from 'node:assert/strict';assert.deepEqual(Object.keys(process.env),[]);assert.equal(typeof WebAssembly,'undefined');assert.throws(()=>eval('1'),EvalError);assert.equal(process.permission.has('child'),false);process.exit(0);";
+    assert(write(4,text,strlen(text))==(ssize_t)strlen(text));
+    if(mode==12)assert(!ftruncate(4,128*1024+1));
+    if(mode==13)assert(!ftruncate(4,0));
+    if(mode==17)assert(pwrite(3,"X",1,0)==1);
+    hashfd(3,exe);hashfd(4,boot);
+    const int seals=F_SEAL_SEAL|F_SEAL_SHRINK|F_SEAL_GROW|F_SEAL_WRITE;
+    if(mode!=3)assert(!fcntl(3,F_ADD_SEALS,seals));
+    if(mode!=4)assert(!fcntl(4,F_ADD_SEALS,seals));
+    int pair[2],other[2];assert(!socketpair(AF_UNIX,mode==19?SOCK_DGRAM:SOCK_STREAM,0,pair));assert(pair[0]==5&&pair[1]==6);
+    assert(!socketpair(AF_UNIX,SOCK_STREAM,0,other));assert(other[0]==7&&other[1]==8);
+    pid_t child=fork();assert(child>=0);
+    if(child){
+        close(3);close(4);close(5);close(7);int status=0;pid_t got;
+        do{got=waitpid(child,&status,0);}while(got<0&&errno==EINTR);
+        assert(got==child&&WIFEXITED(status));return WEXITSTATUS(status);
+    }
+    close(6);assert(dup2(7,6)==6);close(7);close(8);
+    if(mode==20)assert(!shutdown(5,SHUT_RDWR));
+    if(mode==5)assert(!fcntl(3,F_SETFD,0));
+    if(mode==6)assert(!fcntl(4,F_SETFD,FD_CLOEXEC));
+    if(mode==7)assert(open("/dev/null",O_RDONLY|O_CLOEXEC)>=7);
+    if(mode==9){close(5);assert(open("/dev/null",O_RDONLY)==5);}
+    if(mode==10)assert(dup2(5,6)==6);
+    if(mode==11)close(6);
+    if(mode==18){close(5);assert(socket(AF_UNIX,SOCK_STREAM,0)==5);}
+    if(mode==1)exe[0]^=1;
+    if(mode==2)boot[0]^=1;
+    if(mode==15)memset(exe,0,32);
+    if(mode==16)memset(boot,0,32);
+    int null=open("/dev/null",O_RDWR|O_CLOEXEC);assert(null>=3);
+    for(int i=0;i<3;i++)assert(dup2(null,i)==i);
+    close(null);
+    if(mode==8){close(1);assert(dup2(5,1)==1);}
+    return imortal_receiver_exec(mode==14?NULL:exe,boot)==0?77:95;
+}

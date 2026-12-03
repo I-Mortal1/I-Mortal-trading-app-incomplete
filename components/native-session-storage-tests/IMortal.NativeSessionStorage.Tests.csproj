@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../native-session-storage/IMortal.NativeSessionStorage.csproj" /></ItemGroup>
+  <ItemGroup><None Include="../native-device-session-tests/native-session-activation.fixture.json" Link="native-session-activation.fixture.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <Import Project="../../build/I_MortalBuildAdmission.targets" />
+</Project>

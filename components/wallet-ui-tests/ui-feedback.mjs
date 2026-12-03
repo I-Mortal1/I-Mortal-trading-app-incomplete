@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
+const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../account-authentication-host/wwwroot/',import.meta.url),{mountUIFeedback}=await import(new URL('ui-feedback.mjs',root));
+const dom=new JSDOM('<button>Menu</button><input><dialog></dialog>'),w=dom.window,d=w.document;let pulses=0,audio=0;
+Object.defineProperty(w.navigator,'vibrate',{value(){pulses++;return true;}});w.AudioContext=class{constructor(){audio++;}};
+const c=mountUIFeedback(d);d.querySelector('button').click();d.querySelector('input').dispatchEvent(new w.Event('input',{bubbles:true}));d.querySelector('dialog').open=true;await new Promise(r=>setTimeout(r,0));assert.equal(pulses,0);assert.equal(audio,0);c.destroy();assert.ok(!d.documentElement.dataset.uiFeedback);dom.window.close();console.log('Feedback: no startup/synthetic-event audio or haptics; listener/observer cleanup passed. Trusted gesture behavior is browser-tested.');

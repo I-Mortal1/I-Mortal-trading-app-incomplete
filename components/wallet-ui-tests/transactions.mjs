@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../account-authentication-host/wwwroot/',import.meta.url);
+const w=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://localhost:7443/wallet.html'}).window;
+for(const key of ['window','document','location','localStorage','CustomEvent','Event'])globalThis[key]=key==='window'?w:w[key];
+globalThis.fetch=()=>assert.fail('Browser-only history cannot establish blockchain verification');
+await import(new URL('wallet-transactions.js',root));
+window.dispatchEvent(new Event('imortal-transactions-open'));
+assert.equal(document.querySelectorAll('.transaction-receipt-trigger').length,0);
+assert.match(document.getElementById('transactions-status').textContent,/Open the native I-Mortal app/);
+assert.match(document.getElementById('transaction-empty').textContent,/No verified transactions/);
+assert.equal(localStorage.length,0);
+w.close();
+console.log('Passed browser-only denial of unverified transaction history.');

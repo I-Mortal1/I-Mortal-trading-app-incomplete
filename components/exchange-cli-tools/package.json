@@ -1,0 +1,15 @@
+{
+  "scripts": {
+    "prepack": "node -e \"console.error('I_Mortal_PREBUILD_SECURITY_DENIED'); process.exitCode = 1\""
+  },
+  "name": "@imortal/official-exchange-cli-tools",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pinned desktop-only vendor tooling. I-Mortal does not expose unrestricted CLI trading or store credentials here.",
+  "dependencies": {
+    "@binance/binance-cli": "1.3.0",
+    "@coinbase/coinbase-cli": "0.0.10",
+    "@bitget-ai/bitget-agent-cli": "3.0.0",
+    "@okx_ai/okx-trade-cli": "1.4.8"
+  }
+}

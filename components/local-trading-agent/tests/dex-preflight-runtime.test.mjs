@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+import {LocalTradingAgent} from '../src/runtime.mjs';import {digest} from '../src/storage.mjs';import {softwareFeeBackend} from './fee-backend-fixture.mjs';
+function fixture(failed){let journal=0,fees=0,submits=0;const owner={accountId:'a',agentId:'b',ownerDeviceId:'c'},grant={...owner,id:randomUUID(),exchangeId:'uniswap',network:'Base',mode:'live',kind:'swap',market:'A/B',credentialRef:'ref',wallet:'wallet',chainId:'8453',tokenIn:'a',tokenOut:'b',maxInputUnits:'100',maxTotalInputUnits:'100',maxSlippageBps:50,expiresAt:100000};
+ const raw={exchangeId:'uniswap',amountIn:'1'},prepared={plan:raw,approvals:[{to:'synthetic-token',value:'0',data:'synthetic-exact-approval'}]};
+ const backend=softwareFeeBackend(()=>1000),reserve=backend.reserve;backend.reserve=async input=>{fees++;assert.equal(input.intent.executionPlanDigest,digest(prepared));return reserve(input);};
+ const runtime=new LocalTradingAgent({transactionHistory:{record:async()=>{}},clock:()=>1000,authority:{verifyGrant:async()=>true,verifyExchangePermissions:async()=>true},credentials:{resolve:async()=>({})},journal:{reserve:async()=>{journal++;},record:async()=>{}},feeBackend:backend,factory:()=>({mode:'live',probe:async()=>{},close:async()=>{},buildSwap:async()=>raw,prepareSubmission:async()=>{assert.equal(journal,0);assert.equal(fees,0);if(failed)throw Error('SWAP_SIMULATION_FAILED');return prepared;},submit:async plan=>{assert.deepEqual(plan,prepared);submits++;return {hash:'synthetic-reference'};}})});
+ return {runtime,owner,grant,intent:{id:randomUUID(),amountIn:'1',slippageBps:50,deadline:120},counts:()=>({journal,fees,submits})};
+}
+test('failed DEX account simulation does not reserve grant budget or platform fee',async()=>{const f=fixture(true),c=await f.runtime.connect(f.grant,f.owner);await assert.rejects(f.runtime.swap(c.connectionId,f.owner,f.intent),/SIMULATION/);assert.deepEqual(f.counts(),{journal:0,fees:0,submits:0});});
+test('runtime binds fee reservation to the full prepared approval bundle',async()=>{const f=fixture(false),c=await f.runtime.connect(f.grant,f.owner);assert.equal((await f.runtime.swap(c.connectionId,f.owner,f.intent)).status,'submitted');assert.deepEqual(f.counts(),{journal:1,fees:1,submits:1});});
+

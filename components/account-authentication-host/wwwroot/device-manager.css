@@ -1,0 +1,23 @@
+#device-manager{width:min(92vw,480px);max-height:85dvh;border:0;border-radius:24px;padding:20px;overflow:hidden;color:var(--text,#193c64);background:var(--panel,#edf4fa)}
+#device-manager header{display:flex;align-items:center;justify-content:space-between;gap:12px}#device-manager h2{margin:0;font-size:1.35rem}#device-manager header button{font-size:24px;width:38px;height:38px}#device-manager button{border:0;border-radius:14px;box-shadow:0 2px 3px #0004;cursor:pointer}#device-manager button:disabled{opacity:.5;cursor:default}#device-manager [data-status]{font-size:.9rem;line-height:1.5}#device-manager .device-manager-list{max-height:42dvh;overflow:auto;overscroll-behavior:contain;padding:3px 4px 8px}#device-manager article{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0}#device-manager article span{overflow-wrap:anywhere}#device-manager [data-unlink]{padding:7px 10px;flex-shrink:0}#device-manager footer{padding:16px;margin-top:12px;border-radius:18px;background-color:#102947!important;background-image:linear-gradient(#102947d9,#102947d9),var(--ui-art)!important;background-blend-mode:normal,difference;background-size:cover;box-shadow:0 3px 4px #0006}#device-manager [data-link]{display:block;width:100%;padding:15px;font-size:1.08rem;font-weight:700;color:white;background:#315575}#device-manager video{width:100%;max-height:30dvh;object-fit:cover;border-radius:14px}#device-manager::backdrop{background:#0007}@media(max-width:700px){#device-manager .device-manager-list{scrollbar-width:none}#device-manager .device-manager-list::-webkit-scrollbar{display:none}}
+#device-manager [data-back]{margin-top:12px;padding:10px 14px}#device-manager .device-qr-options{display:flex;gap:12px;margin:12px 0}#device-manager .device-qr-options button{flex:1;padding:14px 10px;background:#315575;color:#fff}#device-manager [data-generated]{text-align:center}#device-manager canvas{display:block;width:min(100%,300px);height:auto;margin:16px auto;background:white;image-rendering:pixelated}#device-manager [data-pairing] p{font-size:.9rem;line-height:1.5}#device-manager [data-expiry]{font-variant-numeric:tabular-nums}
+#device-manager[open]{display:flex;flex-direction:column;gap:0}#device-manager .device-manager-list{min-height:0;flex:1}#device-manager [data-pairing]{max-height:45dvh;overflow:auto;overscroll-behavior:contain}#device-manager [data-scanner]{min-height:0}#device-manager footer{flex-shrink:0}#device-manager [hidden]{display:none!important}@media(max-width:700px){#device-manager [data-pairing]{scrollbar-width:none}#device-manager [data-pairing]::-webkit-scrollbar{display:none}}
+#device-manager [data-pairing]:not([hidden])~footer{display:none}
+
+#device-manager .device-manager-lists{min-height:0;overflow:auto;flex:1;overscroll-behavior:contain}#device-manager .device-manager-lists h3{font-size:1rem;margin:14px 0 4px}#device-manager .device-qr-options button{display:flex;align-items:center;justify-content:center;gap:8px}#device-manager [data-shared-scan]{padding:10px 14px;margin:8px 0}#device-manager [data-shared-list] article{font-size:.9rem}@media(max-width:700px){#device-manager .device-manager-lists{scrollbar-width:none}#device-manager .device-manager-lists::-webkit-scrollbar{display:none}}
+
+#device-manager [data-unshare]{padding:7px 10px;flex-shrink:0;align-self:center}
+#device-manager [data-back]{position:static!important;flex:0 0 auto;align-self:flex-start;margin-top:24px!important;margin-bottom:8px;min-height:44px}
+#device-manager [data-scanner]{overflow:auto;flex:0 1 auto;padding-bottom:8px}
+#device-manager [data-scanner] p{margin-bottom:12px}
+#device-manager:has([data-device-lists]:not([hidden])){height:min(85dvh,620px)}
+#device-manager .device-manager-lists{flex:1 1 auto}
+#device-manager footer{margin-top:auto;padding-top:16px;flex:0 0 auto}
+@media(max-width:650px){
+ :root body.wallet-redesign #device-manager[data-mobile-nav-host]{
+  inset:16px 0 calc(106px + env(safe-area-inset-bottom));margin:auto;
+  height:min(620px,calc(100dvh - 138px - env(safe-area-inset-bottom)));
+  max-height:calc(100dvh - 138px - env(safe-area-inset-bottom));
+  padding-bottom:20px!important;
+ }
+}

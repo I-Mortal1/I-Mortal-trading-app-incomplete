@@ -1,0 +1,9 @@
+<Project>
+  <!-- I_Mortal: diagnostics never establish normal app-build admission.
+       Restore/graph/pack entrypoints are also denied, on every target OS.
+       This target does not sandbox MSBuild/SDK evaluation or imported tasks:
+       those require independently admitted tooling before invocation. -->
+  <Target Name="I_MortalDenyUnacceptedBuild" BeforeTargets="Restore;GenerateRestoreGraphFile;_GenerateRestoreGraphProjectEntry;CollectPackageReferences;ResolveReferences;Build;PrepareForBuild;CoreCompile;Publish;Pack;GenerateNuspec">
+    <Error Text="I_Mortal_PREBUILD_SECURITY_DENIED: native runtime isolation and production acceptance remain unverified. Use only a separately reviewed diagnostic scope." />
+  </Target>
+</Project>

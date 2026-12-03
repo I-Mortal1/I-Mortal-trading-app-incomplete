@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../native-device-session-server/IMortal.NativeDeviceSession.Server.csproj" /><ProjectReference Include="../account-authentication/IMortal.AccountAuthentication.csproj" /></ItemGroup>
+  <Import Project="../../build/ReleaseHardening.props" />
+  <Import Project="../../build/WebReleaseHardening.targets" />
+  <ItemGroup><Compile Include="../native-session-storage/PrivateNativeStoragePath.cs" Link="PrivateNativeStoragePath.cs" /></ItemGroup>
+</Project>

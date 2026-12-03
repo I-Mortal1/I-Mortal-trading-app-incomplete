@@ -1,0 +1,29 @@
+{
+  "name": "@imortal/local-trading-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepack": "node -e \"console.error('I_Mortal_PREBUILD_SECURITY_DENIED'); process.exitCode = 1\"",
+    "test": "node tests/run.mjs",
+    "check": "node --check src/runtime.mjs",
+    "kraken:install": "python3 scripts/install-kraken-cli.py",
+    "kraken:check": "node scripts/kraken-paper-check.mjs",
+    "native:worker": "node scripts/native-worker.mjs",
+    "agent:worker": "node scripts/agent-trading-worker.mjs",
+    "oneclaw:status": "python3 scripts/configure-oneclaw.py",
+    "oneclaw:configure": "python3 scripts/configure-oneclaw.py --configure",
+    "bankr:status": "python3 scripts/configure-bankr.py",
+    "bankr:check": "python3 scripts/configure-bankr.py --use-cli"
+  },
+  "dependencies": {
+    "ccxt": "4.5.87",
+    "ethers": "6.17.0",
+    "@solana/web3.js": "1.98.4"
+  },
+  "overrides": {
+    "@solana/web3.js": {
+      "jayson": "5.0.0"
+    }
+  }
+}

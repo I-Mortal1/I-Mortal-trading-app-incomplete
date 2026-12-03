@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup Condition="'$(TransformedHost)' == ''"><Compile Include="../account-authentication-host/AccountTransactions.cs" Link="AccountTransactions.cs"/><Compile Include="../account-authentication-host/PortfolioAccounting.cs" Link="PortfolioAccounting.cs"/><Compile Include="../account-authentication-host/PrivateInventoryFiles.cs" Link="PrivateInventoryFiles.cs"/><Compile Include="../native-session-storage/PrivateNativeStoragePath.cs" Link="PrivateNativeStoragePath.cs"/></ItemGroup>
+ <ItemGroup Condition="'$(TransformedHost)' != ''"><Reference Include="IMortal.AccountAuthentication.Host"><HintPath>$(TransformedHost)/IMortal.AccountAuthentication.Host.dll</HintPath></Reference><FrameworkReference Include="Microsoft.AspNetCore.App"/></ItemGroup>
+ <Target Name="RequireTransformedHost" BeforeTargets="BeforeBuild" Condition="'$(TransformedHost)' != ''"><Error Condition="!Exists('$(TransformedHost)/IMortal.AccountAuthentication.Host.dll')" Text="TRANSFORMED_HOST_REQUIRED; no source fallback"/></Target>
+  <Import Project="../../build/I_MortalBuildAdmission.targets" />
+</Project>

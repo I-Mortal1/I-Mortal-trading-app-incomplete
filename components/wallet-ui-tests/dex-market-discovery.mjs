@@ -1,0 +1,8 @@
+import assert from 'node:assert/strict';
+import {validateDiscoveredPairs,discoverTradingPairs,tradingPairChoices} from '../account-authentication-host/wwwroot/trading-pair-selection.mjs';
+const row={id:'a'.repeat(64),market:'xyz:TSLA/USDC',kind:'perpetual',instrument:'xyz:TSLA',tokenIn:'xyz:TSLA',tokenOut:'usdc-id'},page={exchangeId:'hyperliquid',network:'Hyperliquid',items:[row],nextCursor:null,coverage:'api-universe',message:'Metadata only.',executionAuthorized:false};
+assert.equal(validateDiscoveredPairs(page,'hyperliquid','Hyperliquid').items[0].instrument,'xyz:TSLA');
+for(const bad of [{...page,exchangeId:'uniswap'},{...page,network:'Base'},{...page,executionAuthorized:true},{...page,items:[row,row]},{...page,items:[{...row,id:'ETH/USDC'}]},{...page,nextCursor:'x'.repeat(769)}])assert.throws(()=>validateDiscoveredPairs(bad,'hyperliquid','Hyperliquid'));
+assert.deepEqual(tradingPairChoices({id:'uniswap',category:'dex',networks:['Base']},'Base'),[]);
+let path;const result=await discoverTradingPairs({exchangeId:'hyperliquid',network:'Hyperliquid',cursor:'next',fetchImpl:async(url,options)=>{path=url;assert.equal(options.credentials,'omit');return {ok:true,json:async()=>page};}});assert.equal(result.items.length,1);assert.equal(new URL(path,'https://localhost').searchParams.get('cursor'),'next');
+const snapshot=await discoverTradingPairs({exchangeId:'uniswap',network:'Base',preview:true,fetchImpl:async(url)=>{assert.equal(url,'/dex-market-snapshots.json');return{ok:true,json:async()=>({pages:[]})};}});assert.equal(snapshot.items.length,0);assert.equal(snapshot.coverage,'unavailable');console.log('Passed discovery scope validation, no sample DEX fallback, instrument IDs, pagination request and unavailable snapshot checks.');

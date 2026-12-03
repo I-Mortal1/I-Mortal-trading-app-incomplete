@@ -1,0 +1,2 @@
+// Shared release settings; signing remains owned by the selected Apple team.
+#include "../ReleaseHardening.xcconfig"

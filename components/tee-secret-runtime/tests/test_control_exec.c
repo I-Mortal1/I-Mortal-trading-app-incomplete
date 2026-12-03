@@ -1,0 +1,65 @@
+#define _GNU_SOURCE
+#include "control_exec.h"
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <openssl/evp.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+static void hashfd(int fd,uint8_t digest[32]){
+ EVP_MD_CTX *ctx=EVP_MD_CTX_new();assert(ctx&&EVP_DigestInit_ex(ctx,EVP_sha256(),NULL)==1);unsigned char bytes[16384];unsigned length=0;ssize_t n;off_t offset=0;
+ while((n=pread(fd,bytes,sizeof(bytes),offset))>0){assert(EVP_DigestUpdate(ctx,bytes,(size_t)n)==1);offset+=n;}
+ assert(!n&&EVP_DigestFinal_ex(ctx,digest,&length)==1&&length==32);EVP_MD_CTX_free(ctx);
+}
+int main(int argc,char **argv){
+ assert(argc==2);int mode=atoi(argv[1]);struct imortal_receiver_root_policy policy={.uid=getuid(),.gid=getgid(),.role=IMORTAL_ROOT_NATIVE_CONTROL};struct stat st;assert(!lstat("/",&st));policy.root_device=st.st_dev;policy.root_inode=st.st_ino;
+ const char *names[]={"/proc/self/ns/mnt","/proc/self/ns/net","/proc/self/ns/pid","/proc/self/ns/user","/proc/self/ns/ipc","/proc/self/ns/uts"};
+ for(unsigned i=0;i<6;i++){int fd=open(names[i],O_RDONLY|O_CLOEXEC);assert(fd>=3&&!fstat(fd,&st));policy.namespace_inode[i]=st.st_ino;close(fd);}
+ int source=open("/dev/control-target",O_RDONLY|O_CLOEXEC),image=memfd_create("public-control-elf",MFD_ALLOW_SEALING|MFD_CLOEXEC);assert(source==3&&image==4);
+ unsigned char buf[16384];ssize_t n;while((n=read(source,buf,sizeof(buf)))>0)assert(write(image,buf,(size_t)n)==n);assert(!n);assert(dup3(image,8,O_CLOEXEC)==8);close(image);close(source);
+ int config=memfd_create("public-control-config",MFD_ALLOW_SEALING);assert(config==3);const char text[]="public-native-bootstrap-fixture";assert(write(config,text,sizeof(text))==(ssize_t)sizeof(text));assert(dup2(config,9)==9);close(config);
+ uint8_t executable[32],bootstrap[32];hashfd(8,executable);hashfd(9,bootstrap);
+ int seals=F_SEAL_SEAL|F_SEAL_SHRINK|F_SEAL_GROW|F_SEAL_WRITE;
+ if(mode!=3)assert(!fcntl(8,F_ADD_SEALS,seals));
+ if(mode!=4)assert(!fcntl(9,F_ADD_SEALS,seals));
+ int peers[5];
+ for(int fd=3;fd<=7;fd++){
+  int pair[2],type=(fd==5||fd==6)&&mode!=32?SOCK_STREAM:SOCK_SEQPACKET;assert(!socketpair(AF_UNIX,type,0,pair)&&pair[0]==fd);
+  int yes=1;
+ if(type==SOCK_SEQPACKET)assert(!setsockopt(fd,SOL_SOCKET,SO_PASSCRED,&yes,sizeof(yes)));
+  peers[fd-3]=fcntl(pair[1],F_DUPFD_CLOEXEC,16);assert(peers[fd-3]>=16);close(pair[1]);
+ }
+ pid_t child=fork();assert(child>=0);
+ if(child){for(int fd=3;fd<=9;fd++)close(fd);int status=0;pid_t got;do{got=waitpid(child,&status,0);}while(got<0&&errno==EINTR);assert(got==child&&WIFEXITED(status));for(unsigned i=0;i<5;i++)close(peers[i]);return WEXITSTATUS(status);}
+ for(unsigned i=0;i<5;i++)close(peers[i]);
+ if(mode==1)executable[0]^=1;
+ if(mode==2)bootstrap[0]^=1;
+ if(mode==5)assert(!fcntl(8,F_SETFD,0));
+ if(mode==6)assert(!fcntl(9,F_SETFD,FD_CLOEXEC));
+ if(mode==7)assert(open("/dev/null",O_RDONLY|O_CLOEXEC)>=10);
+ if(mode==8)assert(dup2(3,4)==4);
+ if(mode==9)close(7);
+ if(mode==10){int no=0;assert(!setsockopt(7,SOL_SOCKET,SO_PASSCRED,&no,sizeof(no)));}
+ if(mode==11)assert(!fcntl(3,F_SETFD,FD_CLOEXEC));
+ if(mode==12)memset(executable,0,32);
+ if(mode==13)memset(bootstrap,0,32);
+ if(mode==14)policy.role=IMORTAL_ROOT_PRINCIPAL;
+ if(mode==15)policy.root_inode++;
+ if(mode==16)policy.namespace_inode[0]++;
+ if(mode==17)policy.uid++;
+ if(mode==18)assert(!chdir("/state"));
+ if(mode==19)assert(!shutdown(5,SHUT_RDWR));
+ if(mode==20){close(6);int unused[2];assert(!socketpair(AF_UNIX,SOCK_DGRAM,0,unused)&&unused[0]==6);close(unused[1]);}
+ if(mode==21){assert(dup2(8,9)==9);memcpy(bootstrap,executable,32);}
+ if(mode==28)policy.root_device=0;
+ if(mode==29||mode==30){int no=0;assert(!setsockopt(mode==29?4:3,SOL_SOCKET,SO_PASSCRED,&no,sizeof(no)));}
+ if(mode==31)assert(dup2(5,6)==6);
+ int null=open("/dev/null",O_RDWR|O_CLOEXEC);assert(null>=3);for(int fd=0;fd<3;fd++)assert(dup2(null,fd)==fd);close(null);
+ if(mode==22)assert(dup2(3,1)==1);
+ return imortal_control_exec(mode==23?NULL:&policy,mode==24?NULL:executable,mode==25?NULL:bootstrap)==0?77:95;
+}

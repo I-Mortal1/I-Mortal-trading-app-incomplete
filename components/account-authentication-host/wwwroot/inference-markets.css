@@ -1,0 +1,27 @@
+.inference-market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:12px;margin-block:18px}
+.inference-market-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;border-radius:18px;padding:18px;background:rgba(138,182,215,.13);box-shadow:0 2px 4px #07172b30}
+.inference-market-card h4,.inference-market-card p{margin:0}.inference-market-card button{margin-top:auto}.inference-provider-badge{font-size:.78rem;opacity:.8}
+.inference-check,.inference-review-row{display:flex!important;align-items:flex-start;gap:10px;margin-block:12px}.inference-check input,.inference-review-row input{width:18px!important;min-height:18px;flex-shrink:0;margin-top:3px}
+.inference-provider-actions{display:flex;flex-wrap:wrap;gap:12px;margin-block:20px}
+.inference-crawler-panel{display:grid;grid-template-columns:120px 1fr;gap:20px;align-items:center;margin-bottom:18px;overflow:hidden}
+.inference-crawler-scene{position:relative;width:120px;height:120px;perspective:400px;isolation:isolate}
+.inference-crawler-web{position:absolute;inset:5px;border-radius:50%;background:repeating-conic-gradient(from 0deg,#83b6dc40 0deg 1deg,transparent 1deg 45deg),repeating-radial-gradient(circle,transparent 0 15px,#83b6dc50 16px 17px);transform:rotateX(48deg);box-shadow:0 8px 12px #06152a20}
+.inference-crawler{position:absolute;left:44px;top:40px;width:32px;height:32px;transform-style:preserve-3d;transform:rotateX(25deg) rotateZ(-15deg)}
+.crawler-core{position:absolute;inset:5px;border-radius:45%;background:radial-gradient(circle at 35% 25%,#e4f5ff,#81bcec 35%,#18385f 80%);box-shadow:0 5px 8px #06152a60;transform:translateZ(10px)}
+.inference-crawler i{position:absolute;inset:4px -12px;border:2px solid #729dcb;border-radius:40%;transform:rotateZ(30deg)}.inference-crawler i:nth-of-type(2){transform:rotateZ(-30deg)}.inference-crawler i:nth-of-type(3){transform:rotateZ(60deg)}.inference-crawler i:nth-of-type(4){transform:rotateZ(-60deg)}
+.has-inference .inference-crawler{animation:inference-patrol 8s ease-in-out infinite}.has-inference .inference-crawler i{animation:inference-legs .8s ease-in-out infinite alternate}
+@keyframes inference-patrol{0%,100%{translate:-20px 5px;rotate:-12deg}30%{translate:22px -15px;rotate:25deg}65%{translate:10px 25px;rotate:-20deg}}
+@keyframes inference-legs{to{scale:1.08 .85}}
+@media(max-width:500px){.inference-crawler-panel{grid-template-columns:90px 1fr;gap:10px}.inference-crawler-scene{scale:.75;transform-origin:left center}.inference-market-grid{grid-template-columns:1fr}.inference-market-card{padding:16px}}
+@media(prefers-reduced-motion:reduce){.has-inference .inference-crawler,.has-inference .inference-crawler i{animation:none}}
+.wallet-redesign :is(#inference-provider-dialog,#inference-policy-dialog,#inference-review-dialog){color:var(--text);background-color:#192332;background-image:linear-gradient(#192332ed,#192332ed),url('/images/ui/Background_login/background1.png');background-size:100% 100%,cover;background-blend-mode:normal,difference;max-height:85dvh;overflow:auto}
+:root[data-theme=light] .wallet-redesign :is(#inference-provider-dialog,#inference-policy-dialog,#inference-review-dialog){background-color:#fff;background-image:linear-gradient(#ffffffed,#ffffffed),url('/images/ui/Background_login/background1.png')}
+.wallet-redesign :is(#inference-provider-dialog,#inference-policy-dialog,#inference-review-dialog)::before{display:none}
+.inference-product-tabs{display:flex;gap:10px;overflow-x:auto;padding:8px 3px 14px;scrollbar-width:thin;max-width:100%}
+.inference-product-tabs button{flex:0 0 auto;padding:12px 18px;border-radius:18px;box-shadow:0 2px 3px #07172b30}
+.inference-product-tabs button[aria-selected=true]{background:#18385f;color:#fff}
+.inference-market-card ol{padding-left:20px;margin:0}.inference-market-card li{margin-block:8px}
+.wallet-redesign #inference-service-dialog{color:var(--text);background:#192332;background-image:linear-gradient(#192332ed,#192332ed),url('/images/ui/Background_login/background1.png');background-size:100% 100%,cover;background-blend-mode:normal,difference;max-height:85dvh;overflow:auto}
+:root[data-theme=light] .wallet-redesign #inference-service-dialog{background-color:#fff;background-image:linear-gradient(#ffffffed,#ffffffed),url('/images/ui/Background_login/background1.png')}
+.wallet-redesign #inference-service-dialog::before{display:none}
+@media(max-width:700px){.inference-product-tabs{scrollbar-width:none}.inference-product-tabs::-webkit-scrollbar{display:none}}

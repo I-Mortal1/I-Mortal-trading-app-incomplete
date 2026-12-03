@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- A cross-build must not ship the build machine's native launcher.
+         Windows launcher builds opt in with UseAppHost=true and a Windows RID. -->
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../native-device-session/IMortal.NativeDeviceSession.csproj" />
+    <ProjectReference Include="../desktop-device-keys/IMortal.DeviceKeys.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4191.47" />
+  </ItemGroup>
+  <Import Project="../../build/ReleaseHardening.props" />
+  <Target Name="IMortalRequireWindowsLauncherTarget" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(RuntimeIdentifier)' != '' and '$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64'"
+           Text="WINDOWS_RUNTIME_TARGET_REQUIRED: Windows desktop publication requires an empty portable RID, win-x64 or win-arm64." />
+    <Error Condition="'$(UseAppHost)' == 'true' and '$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64'"
+           Text="WINDOWS_LAUNCHER_RUNTIME_REQUIRED: explicitly target win-x64 or win-arm64 for a native Windows launcher." />
+  </Target>
+</Project>

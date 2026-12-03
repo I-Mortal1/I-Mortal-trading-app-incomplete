@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
+const root=new URL('../account-authentication-host/wwwroot/',import.meta.url);
+const dom=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://imortal.example/wallet.html',runScripts:'outside-only'}),w=dom.window;
+for(const name of ['window','document','MutationObserver','location','CustomEvent'])globalThis[name]=name==='window'?w:w[name];
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+const $=id=>document.getElementById(id),tick=()=>new Promise(resolve=>setTimeout(resolve,0));let requests=[],mode='available',resolveSetup;
+assert.equal($('bot-upgrade').href,'https://1claw.co/pricing');assert.equal($('bot-upgrade').closest('dialog').id,'bot-dialog');assert.match($('bot-plan-info').textContent,/1,000 API requests and 100 signatures per month/);
+const ready={initialPlan:'free',available:true,status:'ready',connected:true,canTrade:false,agentId:'agent-a',signerAddress:'0x1234567890123456789012345678901234567890',message:'Signer ready. Trading remains off.'};
+globalThis.fetch=async(path,options)=>{
+ requests.push({path,options});
+ if(path.endsWith('/csrf'))return {ok:true,json:async()=>({token:'test-csrf'})};
+ assert.equal(options.headers['X-CSRF-Token'],'test-csrf');assert.equal(options.credentials,'same-origin');assert.equal(options.redirect,'error');
+ if(path.endsWith('/status'))return {ok:true,json:async()=>mode==='unavailable'?{available:false,status:'unavailable',connected:false,canTrade:false,message:'Setup unavailable.'}:mode==='ready'?ready:{available:true,status:'new',connected:false,canTrade:false,message:'Ready for consent.'}};
+ assert.deepEqual(JSON.parse(options.body),{consent:true});
+ if(mode==='delayed')return new Promise(resolve=>{resolveSetup=()=>resolve({ok:true,json:async()=>ready});});
+ if(mode==='link')return {ok:true,json:async()=>({available:true,status:'link-required',connected:false,canTrade:false,message:'Approve linking.',authorizationUrl:'https://1claw.co/connect/imortal/link?return_to=https%3A%2F%2Fimortal.example%2Fwallet.html'})};
+ if(mode==='evil')return {ok:true,json:async()=>({available:true,status:'link-required',connected:false,canTrade:false,message:'Approve.',authorizationUrl:'https://evil.example/connect/imortal/link'})};
+ return {ok:true,json:async()=>ready};
+};
+await import(new URL('bot-connect.js',root));let events=[];w.addEventListener('imortal-bot-connected',event=>events.push(event.detail));
+$('exchange-dialog').showModal();$('exchange-bot-connect').click();await tick();await tick();assert.equal($('exchange-dialog').open,false);assert.equal($('bot-dialog').open,true);assert.equal($('bot-connect').disabled,true);assert.equal(requests.some(r=>r.path.endsWith('/connect')),false);
+$('bot-consent').checked=true;$('bot-consent').dispatchEvent(new w.Event('change'));assert.equal($('bot-connect').disabled,false);
+$('bot-connect').click();$('bot-connect').click();await tick();await tick();assert.equal(requests.filter(r=>r.path.endsWith('/connect')).length,1);assert.equal($('bot-connect').disabled,true);assert.equal($('bot-signer').hidden,false);assert.deepEqual(Object.keys(events[0]).sort(),['agentId','canTrade','provider','signerAddress']);assert.equal(events[0].canTrade,false);assert.equal($('bot-open-exchanges').hidden,false);assert.match($('exchange-bot-message').textContent,/permissions still require approval/);
+$('bot-dialog').close();await tick();mode='unavailable';$('bot-dialog').showModal();await tick();await tick();$('bot-consent').checked=true;$('bot-consent').dispatchEvent(new w.Event('change'));assert.equal($('bot-connect').disabled,true);assert.equal($('bot-status').textContent,'Setup unavailable.');
+async function open(){ $('bot-dialog').close();await tick();$('bot-dialog').showModal();await tick();await tick();$('bot-consent').checked=true;$('bot-consent').dispatchEvent(new w.Event('change')); }
+mode='link';await open();$('bot-connect').click();await tick();await tick();assert.equal($('bot-authorize').hidden,false);assert.equal(new URL($('bot-authorize').href).hostname,'1claw.co');
+mode='evil';await open();$('bot-connect').click();await tick();await tick();assert.equal($('bot-authorize').hidden,true);assert.equal($('bot-authorize').hasAttribute('href'),false);assert.match($('bot-status').textContent,/could not be verified/);
+mode='delayed';await open();$('bot-connect').click();await tick();$('bot-dialog').close();await tick();resolveSetup();await tick();assert.equal($('bot-authorize').hidden,true);assert.equal($('bot-signer').hidden,true);
+w.close();console.log('Passed Connect bot UI checks: consent, CSRF, unavailable setup, duplicate clicks, public-only metadata, safe linking and stale-response isolation.');

@@ -1,0 +1,24 @@
+{
+  "name": "@imortal/wallet-provisioning",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./addresses": "./src/addresses.mjs",
+    "./service": "./src/service.mjs",
+    "./tee-service": "./src/tee-service.mjs",
+    "./workload": "./src/workload.mjs"
+  },
+  "scripts": {
+    "prepack": "node -e \"console.error('I_Mortal_PREBUILD_SECURITY_DENIED'); process.exitCode = 1\"",
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "@scure/base": "2.2.0"
+  }
+}

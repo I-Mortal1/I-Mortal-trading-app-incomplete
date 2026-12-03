@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {recipientFromQr} from '../account-authentication-host/wwwroot/send-qr.mjs';
+const address='0x'+'1'.repeat(40);
+assert.equal(await recipientFromQr(address,'ethereum'),address);
+assert.equal(await recipientFromQr('ethereum:'+address+'@8453','base'),address);
+for(const value of ['https://evil.example','0x'+'0'.repeat(40),'ethereum:'+address+'/transfer?address='+address])await assert.rejects(()=>recipientFromQr(value,'ethereum'));
+await assert.rejects(()=>recipientFromQr('ethereum:'+address+'@1','base'),/network/);
+assert.equal(await recipientFromQr('bitcoin:1BoatSLRHtKNngkdXEeobR76b53LETtpyT','bitcoin'),'1BoatSLRHtKNngkdXEeobR76b53LETtpyT');
+await assert.rejects(()=>recipientFromQr('1BoatSLRHtKNngkdXEeobR76b53LETtpyU','bitcoin'));
+assert.equal(await recipientFromQr('bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh','bitcoin'),'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh');
+assert.equal(await recipientFromQr('So11111111111111111111111111111111111111112','solana'),'So11111111111111111111111111111111111111112');
+await assert.rejects(()=>recipientFromQr('11111111111111111111111111111111','solana'));
+console.log('Passed send QR checks: EVM chain matching, Bitcoin checksums, Solana address length, and rejection of URLs, contract calls and invalid addresses.');

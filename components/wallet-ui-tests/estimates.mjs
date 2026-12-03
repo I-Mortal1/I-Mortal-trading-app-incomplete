@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {createPriceReader,estimateAmount,sameAsset} from '../account-authentication-host/wwwroot/wallet-estimates.mjs';
+const address='0x'+'a'.repeat(40),asset={network:'eth',address,symbol:'TEST'};
+assert.equal(estimateAmount('2',3000,1),6000);assert.equal(estimateAmount('150',1,3000),.05);
+for(const amount of ['0','-1','NaN','1e9','Infinity',''])assert.throws(()=>estimateAmount(amount,1));
+assert.equal(sameAsset(asset,{...asset,network:'base'}),false);
+assert.equal(sameAsset(asset,{...asset,address:'0x'+'b'.repeat(40)}),false);
+assert.equal(sameAsset({...asset,network:'solana',address:'MintABC'},{...asset,network:'solana',address:'mintabc'}),false);
+let calls=0,release;const reader=createPriceReader(async url=>{calls++;assert.match(url,/^\/market\/price\?/);return new Promise(resolve=>{release=()=>resolve({ok:true,json:async()=>({...asset,priceUsd:2,source:'fixture',observedAt:new Date().toISOString()})});});});
+const first=reader(asset),second=reader(asset);release();assert.equal((await first).value,2);await second;await reader(asset);assert.equal(calls,1);
+let listingCalls=0;const listing=createPriceReader(async()=>{listingCalls++;throw Error('must not search');});
+assert.equal((await listing({...asset,priceUsd:3,observedAt:new Date().toISOString(),source:'coinmarketcap'})).value,3);assert.equal(listingCalls,0);
+const staleReader=createPriceReader(async()=>({ok:true,json:async()=>({...asset,priceUsd:4,source:'fixture',observedAt:new Date().toISOString()})}));
+assert.equal((await staleReader({...asset,priceUsd:3,observedAt:'2020-01-01'})).value,4);
+await assert.rejects(createPriceReader(async()=>({ok:true,json:async()=>({...asset,network:'base',priceUsd:3,observedAt:new Date().toISOString()})}))(asset),/mismatch/);
+await assert.rejects(createPriceReader(async()=>({ok:true,json:async()=>({...asset,priceUsd:3,observedAt:'2020-01-01'})}))(asset),/Fresh/);
+let failedCalls=0;const failed=createPriceReader(async()=>{failedCalls++;return {ok:false};});await assert.rejects(failed(asset),/provider unavailable/i);assert.equal(failedCalls,1,'No chart or directory fallback waterfall');
+console.log('Passed exact identity, freshness, selected price reuse, coalesced requests and bounded failure checks.');
+let rejectOld;const upgraded=createPriceReader(()=>new Promise((_resolve,reject)=>{rejectOld=reject;}));const old=upgraded(asset);
+assert.equal((await upgraded({...asset,priceUsd:7,observedAt:new Date().toISOString(),source:'geckoterminal'})).value,7);rejectOld(Error('old request failed'));await assert.rejects(old);
+assert.equal((await upgraded(asset)).value,7,'Fresh selected quote survives an older pending lookup failure');
+// Exchange listings with unknown deployments must not share prices by ticker.
+const isolated=createPriceReader(async()=>{throw Error('unexpected request');});
+const exchange={network:'unknown',address:'',symbol:'SAME',observedAt:new Date().toISOString()};
+await isolated({...exchange,source:'coinbase',url:'https://www.coinbase.com/asset',detailKey:'a'.repeat(64),priceUsd:10});
+assert.equal((await isolated({...exchange,source:'binance',url:'https://www.binance.com/asset',detailKey:'b'.repeat(64),priceUsd:2})).value,2);
+assert.equal((await isolated({...exchange,source:'coinbase',url:'https://www.coinbase.com/asset',detailKey:'a'.repeat(64)})).value,10);
+const {JSDOM}=await import('jsdom');const {createEstimateView}=await import('../account-authentication-host/wwwroot/wallet-estimates.mjs');
+const dom=new JSDOM('<dialog id="swap-dialog" open><select id="swap-network"></select><select id="sell-token"></select><div class="swap-field"><input id="buy-amount"></div><input id="sell-amount" value="2"></dialog><dialog id="transaction-dialog"><select id="transaction-network"></select><select id="transaction-asset"></select><div id="transaction-amount-field"><input id="transaction-amount" value="3"></div></dialog>');
+globalThis.document=dom.window.document;const interval=globalThis.setInterval;globalThis.setInterval=()=>0;
+const input={...asset,symbol:'PAY'},output={...asset,address:'0x'+'b'.repeat(40),symbol:'OUT'};
+let blocked=true;let state={action:'sell',pay:input,receive:output,asset:input};let resolveOld;
+const refresh=createEstimateView(()=>state,token=>{if(!token)throw Error('Select token');return blocked&&token.symbol==='PAY'?new Promise(resolve=>{resolveOld=resolve;}):Promise.resolve({value:token.symbol==='PAY'?10:2,source:'fixture'});});
+const wait=()=>new Promise(resolve=>setTimeout(resolve,350));refresh();await wait();
+// A later invalid selection must invalidate an earlier pending response.
+state={...state,pay:null};refresh();resolveOld({value:10,source:'fixture'});await wait();
+assert.equal(document.getElementById('buy-amount').value,'—');
+// Exercise a successful render and token-unit sell valuation independently.
+blocked=false;state={...state,pay:input};refresh();await wait();assert.equal(document.getElementById('buy-amount').value,'10');
+document.getElementById('swap-dialog').removeAttribute('open');document.getElementById('transaction-dialog').setAttribute('open','');refresh();await wait();
+assert.equal(document.getElementById('transaction-estimate').value,'30');
+dom.window.close();globalThis.setInterval=interval;console.log('Passed estimate UI output, buy/sell value rendering and stale-response invalidation checks.');

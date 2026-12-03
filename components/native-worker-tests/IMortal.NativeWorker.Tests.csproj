@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup><Compile Include="../windows-device-host/NativeWorker.cs" Link="NativeWorker.cs" /></ItemGroup>
+  <ItemGroup><Content Include="../local-trading-agent/tests/native-reply-field-vectors.json" Link="native-reply-field-vectors.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <Import Project="../../build/I_MortalBuildAdmission.targets" />
+</Project>

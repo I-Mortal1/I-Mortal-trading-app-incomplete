@@ -1,0 +1,50 @@
+// Software stream/trust fixtures only, not native peer or device acceptance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PassThrough,Writable} from 'node:stream';
+import {createModelReceiverLeaseBridge} from '../src/model-receiver-lease-bridge.mjs';
+const {createModelReceiverNativeDriver}=await import(process.env.IMORTAL_NATIVE_DRIVER_TEST_ENTRY??'../src/model-receiver-native-driver.mjs');
+const denied=/^Error: PROTECTED_MODEL_NATIVE_DRIVER_REQUIRED$/;
+const scope={protocol:'imortal-model-channel-admission-v1',wireSha256:'05'.repeat(32),requestId:'07070707-0707-0707-0707-070707070707'};
+const flush=()=>new Promise(r=>setImmediate(r));
+function fixture(t){
+ const state={now:1001000,live:true,requests:[],expiresAt:1010000,caller:['account','agent','device','session']},input=new PassThrough();
+ const output=new Writable({write(request,e,done){
+  state.requests.push(Buffer.from(request));const op=request.readUInt32BE(8),seq=request.readUInt32BE(12),reply=Buffer.alloc(1112);reply.write('IMLR0001',0,'ascii');reply.writeUInt32BE(op,8);reply.writeUInt32BE(seq,12);reply.writeUInt32BE(1,16);reply.writeBigUInt64BE(BigInt(op===4?0:state.expiresAt),24);request.copy(reply,32,16,64);
+  if(op===3)for(let i=0;i<4;i++){const value=Buffer.from(state.caller[i]);reply.writeUInt16BE(value.length,80+i*258);value.copy(reply,82+i*258);}
+  const send=()=>{if(state.mutate)state.mutate(reply,op);if(state.split){input.write(reply.subarray(0,17));input.write(reply.subarray(17));}else if(op===4)input.end(reply);else input.write(reply);};
+  if(state.defer)state.reply=send;else send();done();
+ }});
+ const options={input,output,scope,channelBinding:'0d'.repeat(32),clock:()=>state.now,transportCurrent:async()=>state.live};
+ const driver=createModelReceiverNativeDriver(options);t.after(()=>{input.destroy();output.destroy();});
+ return {state,input,output,options,driver,async admit(){return driver.admitNative(scope);}};
+}
+test('closed driver exposes opaque bindings and public caller only',async t=>{const f=fixture(t),a=await f.admit();assert.deepEqual(Reflect.ownKeys(a.binding),[]);assert.equal(JSON.stringify(a.binding),'{}');assert.equal((await f.driver.checkNative(a.binding,scope)).accepted,true);const auth=await f.driver.authenticateNative(a.binding,scope);assert.equal(auth.caller.accountId,'account');assert.equal(JSON.stringify(auth.session),'{}');assert.equal(await f.driver.releaseNative(a.binding),true);assert.equal(await f.driver.releaseNative(a.binding),true);assert.deepEqual(f.state.requests.map(x=>x.readUInt32BE(8)),[1,2,3,4]);});
+test('no endpoint/env/shell/key configuration is accepted',t=>{const f=fixture(t);assert.throws(()=>createModelReceiverNativeDriver({...f.options,shell(){}}),denied);assert.throws(()=>createModelReceiverNativeDriver({...f.options,transportCurrent:null}),denied);});
+test('a second owner cannot reuse inherited streams',t=>{const f=fixture(t);assert.throws(()=>createModelReceiverNativeDriver(f.options),denied);});
+test('context proxies and getters never run',async t=>{const f=fixture(t);let touched=0;await assert.rejects(f.driver.admitNative(new Proxy({},{ownKeys(){touched++;}})),denied);assert.equal(touched,0);assert.equal(f.state.requests.length,0);});
+test('wrong scoped frame never reaches the relay',async t=>{const f=fixture(t);await assert.rejects(f.driver.admitNative({...scope,wireSha256:'06'.repeat(32)}),denied);assert.equal(f.state.requests.length,0);});
+test('foreign binding cannot use or retire an established driver',async t=>{const f=fixture(t),a=await f.admit();const fake=Object.freeze(Object.create(null));await assert.rejects(f.driver.checkNative(fake,scope),denied);await assert.rejects(f.driver.releaseNative(fake),denied);assert.equal((await f.driver.checkNative(a.binding,scope)).accepted,true);});
+test('one admission attempt only',async t=>{const f=fixture(t);await f.admit();await assert.rejects(f.admit(),denied);assert.equal(f.state.requests.length,1);});
+test('fragmented replies are reassembled exactly',async t=>{const f=fixture(t);f.state.split=true;const a=await f.admit();assert.equal((await f.driver.authenticateNative(a.binding,scope)).caller.ownerDeviceId,'device');assert.equal(await f.driver.releaseNative(a.binding),true);});
+test('high-bit magic cannot masquerade as ASCII',async t=>{const f=fixture(t);f.state.mutate=r=>r[0]|=128;await assert.rejects(f.admit(),denied);});
+test('wrong sequence frame and reserved bits fail closed',async t=>{for(const index of [15,20,32,64]){const f=fixture(t);f.state.mutate=r=>r[index]^=1;await assert.rejects(f.admit(),denied);}});
+test('non-authentication identity payload is rejected',async t=>{const f=fixture(t);f.state.mutate=r=>r[80]=1;await assert.rejects(f.admit(),denied);});
+test('identity bounds and canonical padding are enforced',async t=>{for(const index of [80,82,100]){const f=fixture(t),a=await f.admit();f.state.mutate=(r,op)=>{if(op===3)r[index]=index===82?255:1;};await assert.rejects(f.driver.authenticateNative(a.binding,scope),denied);}});
+test('caller changes cannot rebind a lease',async t=>{const f=fixture(t),a=await f.admit();await f.driver.authenticateNative(a.binding,scope);f.state.caller[0]='other';await assert.rejects(f.driver.authenticateNative(a.binding,scope),denied);});
+test('expiry cannot be extended',async t=>{const f=fixture(t),a=await f.admit();f.state.expiresAt++;await assert.rejects(f.driver.checkNative(a.binding,scope),denied);});
+test('exact expiry and rollback block regular operations',async t=>{const f=fixture(t),a=await f.admit();f.state.now=a.expiresAt;await assert.rejects(f.driver.checkNative(a.binding,scope),denied);const g=fixture(t),b=await g.admit();g.state.now--;await assert.rejects(g.driver.checkNative(b.binding,scope),denied);});
+test('release can confirm retirement after lease expiry',async t=>{const f=fixture(t),a=await f.admit();f.state.now=a.expiresAt;assert.equal(await f.driver.releaseNative(a.binding),true);});
+test('transport revocation after bytes arrive rejects admission',async t=>{const f=fixture(t);f.state.mutate=()=>{f.state.live=false;};await assert.rejects(f.admit(),denied);});
+test('simultaneous checks are serialized without pipelining',async t=>{const f=fixture(t),a=await f.admit();await Promise.all(Array.from({length:8},()=>f.driver.checkNative(a.binding,scope)));assert.deepEqual(f.state.requests.map(x=>x.readUInt32BE(12)),[1,2,3,4,5,6,7,8,9]);});
+test('retirement denies a late check result while preserving cleanup',async t=>{const f=fixture(t),a=await f.admit();f.state.defer=true;const checking=f.driver.checkNative(a.binding,scope);await flush();const release=f.driver.releaseNative(a.binding);f.state.defer=false;f.state.reply();await assert.rejects(checking,denied);assert.equal(await release,true);});
+test('truncated response and native EOF cannot grant authority',async t=>{const f=fixture(t);f.state.defer=true;const task=f.admit();await flush();f.input.end(Buffer.alloc(100));await assert.rejects(task,denied);});
+test('unsolicited data is rejected',async t=>{const f=fixture(t);f.input.write(Buffer.alloc(1112));await assert.rejects(f.admit(),denied);});
+test('bounded lifetime interrupts a stalled transport-current callback',async t=>{t.mock.timers.enable({apis:['setTimeout']});const f=fixture(t);f.options.input.destroy();f.options.output.destroy();const input=new PassThrough(),output=new Writable({write(x,e,done){done();}}),driver=createModelReceiverNativeDriver({...f.options,input,output,transportCurrent:()=>new Promise(()=>{})});const task=driver.admitNative(scope);t.mock.timers.tick(15001);await assert.rejects(task,denied);});
+test('real lease adapter consumes driver without capability bytes',async t=>{const f=fixture(t),bridge=createModelReceiverLeaseBridge(f.driver),lease=await bridge.admitMessage(scope),auth=await bridge.authenticatePeer(lease.peer);assert.equal(auth.caller.accountId,'account');assert.equal(await bridge.authorizeSession(auth.session),true);lease.release();await flush();await flush();await assert.rejects(bridge.authenticatePeer(lease.peer));});
+test('failed transport cannot invent confirmed release',async t=>{const f=fixture(t),a=await f.admit();f.input.destroy();await flush();await assert.rejects(f.driver.releaseNative(a.binding),denied);});
+test('bounded queue keeps one reserved retirement operation',async t=>{const f=fixture(t),a=await f.admit();f.state.defer=true;const jobs=Array.from({length:32},()=>f.driver.checkNative(a.binding,scope));for(const p of jobs)p.catch(()=>{});await flush();await assert.rejects(f.driver.checkNative(a.binding,scope),denied);const release=f.driver.releaseNative(a.binding);f.state.defer=false;f.state.reply();assert.equal(await release,true);assert((await Promise.allSettled(jobs)).every(x=>x.status==='rejected'));assert.equal(f.state.requests.length,34);});
+test('last sequence is reserved for confirmed release',async t=>{const f=fixture(t),a=await f.admit();for(let i=0;i<254;i++)await f.driver.checkNative(a.binding,scope);await assert.rejects(f.driver.checkNative(a.binding,scope),denied);assert.equal(await f.driver.releaseNative(a.binding),true);assert.equal(f.state.requests.at(-1).readUInt32BE(12),256);});
+test('rejected release response never confirms retirement',async t=>{const f=fixture(t),a=await f.admit();f.state.mutate=(r,op)=>{if(op===4)r.writeUInt32BE(0,16);};await assert.rejects(f.driver.releaseNative(a.binding),denied);});
+
+for(const field of ['input','output'])test('proxy '+field+' rejected before prototype/property hooks',()=>{let hooks=0,ports=0;const input=new PassThrough(),output=new PassThrough();const value=new Proxy(field==='input'?input:output,{getPrototypeOf(){hooks++;throw Error('PUBLIC_HOOK_MUST_NOT_RUN');},get(){hooks++;throw Error('PUBLIC_HOOK_MUST_NOT_RUN');}});try{assert.throws(()=>createModelReceiverNativeDriver({input,output,[field]:value,scope,channelBinding:'0d'.repeat(32),clock:()=>{ports++;return 1;},transportCurrent:async()=>{ports++;return true;}}),denied);assert.equal(hooks,0);assert.equal(ports,0);}finally{input.destroy();output.destroy();}});

@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {readFile} from 'node:fs/promises';
+const root=new URL('../account-authentication-host/wwwroot/',import.meta.url),dom=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://localhost:7443/wallet.html?preview=1'}),w=dom.window;
+for(const key of ['window','document','navigator','Event'])Object.defineProperty(globalThis,key,{configurable:true,value:key==='window'?w:w[key]});
+Object.defineProperty(w,'isSecureContext',{value:true});
+let stopped=0,late=false,resolveStream;
+const stream={getTracks:()=>[{stop:()=>stopped++}]};
+Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>late?new Promise(resolve=>resolveStream=resolve):Promise.resolve(stream)}});
+w.HTMLMediaElement.prototype.play=async()=>{};
+const video=document.getElementById('send-camera');for(const[key,value]of Object.entries({readyState:2,videoWidth:64,videoHeight:64}))Object.defineProperty(video,key,{value});
+w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(64*64*4),width:64,height:64})});
+const address='0x'+'1'.repeat(40);w.jsQR=()=>({data:address});
+const dialog=document.getElementById('transaction-dialog');dialog.open=true;document.getElementById('transaction-title').textContent='Send';document.getElementById('transaction-network').append(new w.Option('Ethereum','ethereum'));
+await import(new URL('wallet-send-scanner.js',root));
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0)),button=document.getElementById('send-scan-recipient');
+button.click();await tick();await tick();assert.equal(document.getElementById('transaction-destination').value,address);assert.ok(stopped>0);assert.equal(video.hidden,true);assert.match(document.getElementById('send-camera-status').textContent,/No funds have been sent/);
+late=true;button.click();dialog.open=false;dialog.dispatchEvent(new w.Event('close'));const before=stopped;resolveStream(stream);await tick();assert.equal(stopped,before+1);assert.equal(video.srcObject,null);
+w.close();console.log('Passed simulated send scanner checks: recipient autofill, camera cleanup and cancellation while permission is pending.');

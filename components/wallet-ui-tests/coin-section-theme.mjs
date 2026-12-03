@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import {JSDOM} from 'jsdom';
+const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../account-authentication-host/wwwroot/',import.meta.url),html=await readFile(new URL('wallet.html',root),'utf8');
+const dom=new JSDOM(html),d=dom.window.document;
+assert.deepEqual([...d.querySelectorAll('[data-coin-section]')].map(n=>n.dataset.coinSection),['graph','balance','performance','stats','networks','links','about']);assert.equal(d.querySelector('[data-coin-section=graph] #coin-chart-svg')?.id,'coin-chart-svg');assert.ok(d.querySelector('[data-coin-section=graph] .coin-range-buttons'));assert.equal(d.querySelectorAll('#coin-chart-svg').length,1);assert.ok(d.querySelector('#coin-about-panel').hidden);
+dom.window.close();console.log('All seven coin-profile sections retain chart, range controls and hidden-about structure; rendered glass appearance requires visual acceptance.');

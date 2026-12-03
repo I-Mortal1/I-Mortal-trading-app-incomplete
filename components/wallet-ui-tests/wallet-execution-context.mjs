@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict';import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';
+const root=pathToFileURL(resolve(process.argv[2]??'components/account-authentication-host/wwwroot')+'/');const {createWalletExecution}=await import(new URL('wallet-execution.mjs',root));
+let finish,calls=0;const flow=createWalletExecution({now:()=>1000,request:async method=>{calls++;return method.endsWith('prepare')?{requestId:'review',summary:'Exact native plan',submitted:false,requiresFreshBiometric:true,expiresAt:2000}:await new Promise(r=>finish=r);}});
+await flow.prepare({});const pending=flow.execute();await Promise.resolve();flow.invalidate();finish({submitted:true,status:'pending',reference:'synthetic-reference'});await assert.rejects(pending,/Account or transaction changed/);assert.equal(flow.uncertain,true);await assert.rejects(flow.prepare({}),/uncertain/);assert.equal(calls,2);
+console.log('Passed stale execution-result suppression and uncertain-outcome no-retry checks.');

@@ -1,0 +1,31 @@
+{
+  "name": "@imortal/wallet-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepack": "node -e \"console.error('I_Mortal_PREBUILD_SECURITY_DENIED'); process.exitCode = 1\"",
+    "test:public-boundaries": "node --test --test-reporter=tap network/capabilities.test.mjs custody/public-signing-key.test.mjs",
+    "compile": "node evm/compile.mjs",
+    "test": "node ../../tools/I_Mortal-unqualified-test-entrypoint.mjs",
+    "test:dex": "node ../../tools/I_Mortal-unqualified-test-entrypoint.mjs",
+    "test:custody": "node ../../tools/I_Mortal-unqualified-test-entrypoint.mjs",
+    "test:fees": "node ../../tools/I_Mortal-unqualified-test-entrypoint.mjs",
+    "test:deployment": "node ../../tools/I_Mortal-unqualified-test-entrypoint.mjs"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.6.1",
+    "@scure/btc-signer": "2.4.1",
+    "ethers": "6.17.0",
+    "@ethereumjs/mpt": "10.1.3"
+  },
+  "devDependencies": {
+    "@ethereumjs/vm": "10.1.3",
+    "solc": "0.8.37"
+  },
+  "overrides": {
+    "solc": {
+      "tmp": "0.2.7"
+    }
+  }
+}

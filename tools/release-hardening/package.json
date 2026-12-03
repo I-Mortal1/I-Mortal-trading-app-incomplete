@@ -1,0 +1,18 @@
+{
+  "name": "@imortal/release-hardening",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepack": "node -e \"console.error('I_Mortal_PREBUILD_SECURITY_DENIED'); process.exitCode = 1\"",
+    "test": "node ../I_Mortal-unqualified-test-entrypoint.mjs"
+  },
+  "devDependencies": {
+    "acorn": "8.15.0",
+    "esbuild": "0.28.2",
+    "javascript-obfuscator": "5.9.0"
+  }
+}

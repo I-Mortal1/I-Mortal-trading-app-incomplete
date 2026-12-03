@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../account-authentication-host/wwwroot/',import.meta.url);
+const dom=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://localhost:7443/wallet.html?preview=1'}),w=dom.window;
+for(const key of ['window','document','location','localStorage','sessionStorage','Event','CustomEvent','Image'])globalThis[key]=key==='window'?w:w[key];
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+Object.defineProperty(document,'hidden',{value:false});globalThis.setInterval=()=>0;
+globalThis.requestIdleCallback=callback=>callback();
+const calls=[],address='0xc52aedec3374422d7510e294cfaa90799595cba3';
+const surplus={source:'geckoterminal',name:'Surplus Intelligence',symbol:'SURPLUS',network:'base',address,projectId:'coingecko:surplus-intelligence',contractStatus:'confirmed',url:`https://www.geckoterminal.com/base/tokens/${address}`,icon:'/market/icons/'+'a'.repeat(64),detailKey:'b'.repeat(64)};
+const bnkr={...surplus,name:'BankrCoin',symbol:'BNKR',address:'0x22af33fe49fd1fa80c7149773dde5890d3c76f3b',projectId:'coingecko:bankercoin',detailKey:'c'.repeat(64)};
+const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
+async function until(predicate){const start=Date.now();while(!predicate()){if(Date.now()-start>4000)throw Error('Search UI did not settle');await tick();}}
+globalThis.fetch=async path=>{
+ calls.push(String(path));const url=new URL(path,location.origin),q=url.searchParams.get('q')??'';
+ if(url.pathname==='/market/networks')return {ok:true,json:async()=>[{id:'base',name:'Base',icon:null},{id:'eth',name:'Ethereum',icon:null}]};
+ if(url.pathname==='/market/search'&&q==='limited')return {ok:false,status:429};
+ if(url.pathname==='/market/prices')return {ok:true,json:async()=>[]};
+ if(url.pathname==='/market/search'&&q==='slow')await new Promise(resolve=>setTimeout(resolve,600)); // Ignore abort, testing the generation guard.
+ let tokens=url.pathname==='/market/search'?q==='BNKR'?[bnkr]:['surplus','Surplus Intelligence',address].includes(q)?[surplus]:q==='slow'?[{...surplus,name:'Slow stale result'}]:[]:url.pathname==='/market/feed'&&url.searchParams.get('source')==='coinmarketcap'?[surplus,{...bnkr,name:'Ethereum',symbol:'ETH',network:'eth',projectId:'native:eth',detailKey:'d'.repeat(64)}]:[];
+ if(url.searchParams.get('network')==='eth')tokens=[];
+ return {ok:true,json:async()=>({tokens,observedAt:new Date().toISOString(),sources:[{source:'coinmarketcap',status:'available',hasMore:false},{source:'geckoterminal',status:'available',hasMore:false}]})};
+};
+await import(new URL('wallet-market-search.js',root));
+await until(()=>calls.some(path=>path.startsWith('/market/feed?')));
+assert.ok(calls.some(path=>path==='/market/search/warm'),'directory preloader executes');
+assert.ok(calls.some(path=>new URL(path,location.origin).pathname==='/market/feed'),'catalog preloader does not reference undefined query variables');
+const $=id=>document.getElementById(id),type=value=>{const input=$('wallet-search');input.value=value;input.dispatchEvent(new Event('input'));};
+$('open-market-search').click();await until(()=>document.querySelectorAll('#market-networks button').length===3);
+for(const term of ['$surplus','Surplus Intelligence',address]){
+ const before=calls.length;type(term);
+ await until(()=>calls.slice(before).some(path=>new URL(path,location.origin).pathname==='/market/search'));
+ await until(()=>document.querySelector('.market-token-row strong')?.textContent==='Surplus Intelligence');
+ assert.equal(new URL(calls.slice(before).find(path=>path.startsWith('/market/search?')),location.origin).searchParams.get('q'),term.replace(/^\$/,''),'ticker decoration removed before provider request');
+ const image=document.querySelector('.market-token-identity img');if(image)image.dispatchEvent(new Event('load'));
+ assert.equal(document.querySelector('.market-token-choice').hidden,false);
+ if(image)image.dispatchEvent(new Event('error'));assert.equal(document.querySelector('.market-token-choice').hidden,false,'transient logo outage cannot erase a catalog-backed result');
+ assert.equal(document.querySelectorAll('.market-token-choice').length,1);
+}
+type('slow');await until(()=>calls.some(path=>new URL(path,location.origin).searchParams.get('q')==='slow'));
+type('BNKR');await until(()=>document.querySelector('.market-token-row strong')?.textContent==='BankrCoin');
+await new Promise(resolve=>setTimeout(resolve,650));
+assert.equal(document.querySelector('.market-token-row strong').textContent,'BankrCoin','late obsolete query cannot overwrite current search');
+type('');await until(()=>$('market-refresh').disabled===false&&[...document.querySelectorAll('.market-token-row strong')].some(row=>row.textContent==='Ethereum'));
+const base=document.querySelector('[data-network="base"]'),eth=document.querySelector('[data-network="eth"]');
+base.click();
+assert.equal(document.querySelector('.market-token-row strong')?.textContent,'Surplus Intelligence','network switch immediately filters the already loaded catalog');
+await until(()=>$('market-refresh').disabled===false);
+eth.click();assert.equal(document.querySelector('.market-token-row strong')?.textContent,'Ethereum','another network renders immediately without waiting for providers');
+await until(()=>$('market-refresh').disabled===false);
+const beforeReturn=calls.length;base.click();await tick();
+assert.equal(calls.slice(beforeReturn).filter(path=>new URL(path,location.origin).pathname!=='/market/prices').length,0,'revisiting a fresh network view does not reload its feeds');
+assert.equal(document.querySelector('.market-token-row strong')?.textContent,'Surplus Intelligence');
+const globalFeeds=calls.filter(path=>{const u=new URL(path,location.origin);return u.pathname==='/market/feed'&&u.searchParams.get('source')!=='geckoterminal'&&!u.searchParams.get('q');});
+assert.ok(globalFeeds.every(path=>new URL(path,location.origin).searchParams.get('network')==='all'),'network-independent feeds reuse the global catalog');
+type('limited');await until(()=>calls.some(path=>{const u=new URL(path,location.origin);return u.pathname==='/market/search'&&u.searchParams.get('q')==='limited';}));
+await tick();for(let i=0;i<20;i++)$('market-scroll').dispatchEvent(new Event('scroll'));await tick();
+assert.equal(calls.filter(path=>{const u=new URL(path,location.origin);return u.searchParams.get('q')==='limited'&&u.pathname==='/market/feed';}).length,0,'rate-limited search must not fan out into more provider requests');
+assert.ok($('market-search-status').textContent.includes('connection unavailable'),'rate limiting leaves a recoverable status rather than endless loading');
+$('search-dialog').close();dom.window.close();
+console.log('Passed search preloading, decorated tickers, name/contract lookup, network carousel, logos and stale-response isolation.');

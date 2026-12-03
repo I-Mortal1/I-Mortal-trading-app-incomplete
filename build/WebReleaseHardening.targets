@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Prevent unminified .gz/.br variants from surviving transformation. -->
+    <CompressionEnabled>false</CompressionEnabled>
+  </PropertyGroup>
+  <!-- Must run BEFORE final release signing/approved TEE measurements. -->
+  <Target Name="IMortalHardenPublishedWeb" AfterTargets="Publish"
+          Condition="'$(Configuration)' == 'Release'">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../tools/release-hardening/node_modules/esbuild/package.json')"
+           Text="Pinned release hardening tool missing. Run npm ci --ignore-scripts in tools/release-hardening. Release publish is blocked." />
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)../tools/release-hardening/node_modules/javascript-obfuscator/package.json')"
+           Text="Pinned JavaScript obfuscator missing. Run npm ci --ignore-scripts in tools/release-hardening. Release publish is blocked." />
+    <Exec Command="node &quot;$(MSBuildThisFileDirectory)../tools/release-hardening/harden-web.mjs&quot; --publish-root &quot;$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))&quot;" />
+  </Target>
+</Project>

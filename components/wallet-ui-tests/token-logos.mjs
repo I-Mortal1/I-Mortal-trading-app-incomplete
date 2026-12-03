@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import {JSDOM} from 'jsdom';import {readFile} from 'node:fs/promises';
+const root=new URL('../account-authentication-host/wwwroot/',import.meta.url),dom=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://localhost:7443/wallet.html?preview=1'}),w=dom.window;
+for(const key of ['window','document','MutationObserver'])globalThis[key]=key==='window'?w:w[key];
+await import(new URL('wallet-token-logos.js',root));
+const select=document.getElementById('transaction-asset'),image=select.closest('.asset-picker-field').querySelector('img'),tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+assert.match(image.src,/tokens\/ETH.png$/);assert.equal(image.closest('button'),null);
+select.value='BTC';select.dispatchEvent(new w.Event('change'));await tick();assert.match(image.src,/tokens\/BTC.png$/);
+const option=document.createElement('option');option.value='custom';option.textContent='Different token';option.dataset.marketToken='true';option.dataset.tokenIcon='/market/icons/'+'a'.repeat(64);select.append(option);select.value='custom';await tick();assert.match(image.src,/market\/icons\//);
+option.dataset.tokenIcon='https://untrusted.example/logo.png';await tick();assert.equal(image.hidden,true);assert.equal(image.hasAttribute('src'),false);
+w.close();console.log('Passed token logo checks: native assets, selection changes, non-clickable image, verified catalog icons and missing/untrusted icon fallback.');

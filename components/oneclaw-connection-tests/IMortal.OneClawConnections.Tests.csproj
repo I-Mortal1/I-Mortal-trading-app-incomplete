@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><Compile Include="../account-authentication-host/OneClawConnections.cs" Link="OneClawConnections.cs" /></ItemGroup>  <ItemGroup><Compile Include="../native-session-storage/PrivateNativeStoragePath.cs" Link="PrivateNativeStoragePath.cs" /></ItemGroup>
+  <Import Project="../../build/I_MortalBuildAdmission.targets" />
+</Project>

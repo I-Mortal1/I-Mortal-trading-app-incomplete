@@ -1,0 +1,18 @@
+#ifndef IMORTAL_RECEIVER_PRINCIPAL_FACTORY_H
+#define IMORTAL_RECEIVER_PRINCIPAL_FACTORY_H
+#include "receiver_principal.h"
+/* Guarded native composition, not a loader/enrollment endpoint. Trusted
+ * measured launcher preloads the authenticated public projection/profile;
+ * no paths, sockets, tokens or key bytes are accepted here. The projection
+ * signer must differ from both message authority keys and result signer.
+ * Lease ports retain their own independent context; mapper context belongs
+ * only to current directory/key-admission services. Signature verification
+ * occurs at AUTH after original proof verification and durable adoption.
+ * One attempt/process. External pidfd watchdog remains mandatory. */
+int imortal_receiver_principal_control_begin(const struct imortal_receiver_result_channel *,
+ const struct imortal_receiver_result_channel *,const struct imortal_receiver_result_claim *,
+ const struct imortal_provider_authority [2],const struct imortal_registry_profile *,
+ const struct imortal_receiver_lease_ports *,const struct imortal_receiver_principal_mapper *);
+int imortal_receiver_principal_control_step(void);
+int imortal_receiver_principal_control_close(void);
+#endif

@@ -1,0 +1,42 @@
+// I_Mortal real local SQLite software tests with public synthetic records only.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {mkdtempSync} from './private-temp.mjs';
+import {TradingStore} from '../src/storage.mjs';
+const request=()=>({accountId:'public-account',grantId:'public-grant',intentId:'public-intent',notional:'1',maximum:'2'});
+async function fixture(run){const root=mkdtempSync(join(tmpdir(),'imortal-reservation-'));let store;const path=join(root,'journal.db');try{store=new TradingStore(path);await run(()=>store,()=>{store.close();store=new TradingStore(path);});}finally{store?.close();rmSync(root,{recursive:true,force:true});}}
+test('terminal reconciliation survives reopen and prevents new cancellation reservations',()=>fixture(async(get,reopen)=>{
+ const order=['public-account','public-grant','public-order'];
+ await get().reserve(request());
+ await get().record('public-grant','public-intent','submitted','public-order');
+ assert.equal(get().reconcile(...order,'open').status,'open');
+ assert.equal(get().reconcile(...order,'canceled').status,'canceled');
+ reopen();
+ for(const stale of ['open','closed','expired','rejected']){
+  assert.throws(()=>get().reconcile(...order,stale),/INVALID_ORDER_RECONCILIATION/);
+ }
+ assert.equal(get().reconcile(...order,'canceled').status,'canceled');
+ await assert.rejects(get().reserveCancellation(...order),/CANCEL_OUTCOME_UNCERTAIN_RECONCILIATION_REQUIRED/);
+ assert.equal(get().cancellationObservation(...order),null);
+}));
+test('duplicate intent remains blocked after database reopen',()=>fixture(async(get,reopen)=>{await get().reserve(request());reopen();await assert.rejects(get().reserve(request()),/DUPLICATE_INTENT/);assert.equal(get().intents('public-account','public-grant').length,1);}));
+test('uncertain known reference survives reopen without replay permission',()=>fixture(async(get,reopen)=>{await get().reserve(request());await get().record('public-grant','public-intent','uncertain','public-order');reopen();const rows=get().intents('public-account','public-grant');assert.equal(rows[0].status,'uncertain');assert.equal(rows[0].providerId,'public-order');await assert.rejects(get().reserve(request()),/DUPLICATE_INTENT/);}));
+test('invalid reservation cannot invoke coercion or consume budget',()=>fixture(async(get)=>{let reads=0;await assert.rejects(get().reserve({...request(),notional:{toString(){reads++;return '1';}}}),/INVALID_BUDGET/);assert.equal(reads,0);assert.equal(get().intents('public-account','public-grant').length,0);await get().reserve(request());}));
+
+test('invalid submitted reference leaves reservation unchanged across reopen',()=>fixture(async(get,reopen)=>{await get().reserve(request());for(const ref of [null,'bad space','x'.repeat(161)])await assert.rejects(get().record('public-grant','public-intent','submitted',ref),/INVALID_PROVIDER_REFERENCE/);reopen();const row=get().intents('public-account','public-grant')[0];assert.equal(row.status,'reserved');assert.equal(row.providerId,null);await get().record('public-grant','public-intent','submitted','public-order');}));
+test('committed submitted outcome cannot be overwritten by later uncertainty',()=>fixture(async(get,reopen)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');reopen();await assert.rejects(get().record('public-grant','public-intent','uncertain',null),/INVALID_EXECUTION_TRANSITION/);const row=get().intents('public-account','public-grant')[0];assert.equal(row.status,'submitted');assert.equal(row.providerId,'public-order');}));
+
+test('reconciliation does not materialize full intent history',()=>fixture(async(get,reopen)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');reopen();get().intents=()=>{throw Error('FULL_HISTORY_MUST_NOT_BE_READ');};assert.deepEqual(get().reconcile('public-account','public-grant','public-order','open'),{providerId:'public-order',status:'open'});}));
+test('reconciliation rejects foreign account grant and unknown provider identity',()=>fixture(async(get)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');for(const args of [['other-account','public-grant','public-order','closed'],['public-account','other-grant','public-order','closed'],['public-account','public-grant','other-order','closed']])assert.throws(()=>get().reconcile(...args),/INVALID_ORDER_RECONCILIATION/);assert.deepEqual(get().reconcile('public-account','public-grant','public-order','closed'),{providerId:'public-order',status:'closed'});}));
+
+test('journal pages are bounded scoped and continue after reopen',()=>fixture(async(get,reopen)=>{for(let i=0;i<7;i++){await get().reserve({...request(),intentId:'i'+i,maximum:'10'});await get().record('public-grant','i'+i,'submitted','order-'+i);}const first=get().intentPage('public-account','public-grant');assert.equal(first.rows.length,5);assert.equal(first.nextCursor,'i4');reopen();const last=get().intentPage('public-account','public-grant',first.nextCursor);assert.equal(last.rows.length,2);assert.equal(last.nextCursor,'');assert.deepEqual(get().intentPage('other-account','public-grant'),{rows:[],nextCursor:''});}));
+test('indexed order membership rejects another account or grant',()=>fixture(async(get)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');assert.equal(get().hasOrder('public-account','public-grant','public-order'),true);assert.equal(get().hasOrder('other-account','public-grant','public-order'),false);assert.equal(get().hasOrder('public-account','other-grant','public-order'),false);}));
+
+test('cancellation reservation remains exclusive after database reopen',()=>fixture(async(get,reopen)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');await get().reserveCancellation('public-account','public-grant','public-order');reopen();await assert.rejects(get().reserveCancellation('public-account','public-grant','public-order'),/CANCEL_OUTCOME_UNCERTAIN_RECONCILIATION_REQUIRED/);}));
+test('cancellation reservation requires scoped tracked order before insert',()=>fixture(async(get)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');for(const args of [['other-account','public-grant','public-order'],['public-account','other-grant','public-order'],['public-account','public-grant','other-order']])await assert.rejects(get().reserveCancellation(...args),/CANCEL_OUTCOME_UNCERTAIN_RECONCILIATION_REQUIRED/);await get().reserveCancellation('public-account','public-grant','public-order');}));
+
+test('cancellation acknowledgment survives reopen and cannot be downgraded',()=>fixture(async(get,reopen)=>{await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');await get().reserveCancellation('public-account','public-grant','public-order');await get().recordCancellation('public-account','public-grant','public-order','acknowledged');const before=get().cancellationObservation('public-account','public-grant','public-order');reopen();await get().recordCancellation('public-account','public-grant','public-order','uncertain');assert.deepEqual(get().cancellationObservation('public-account','public-grant','public-order'),before);await assert.rejects(get().reserveCancellation('public-account','public-grant','public-order'),/CANCEL_OUTCOME_UNCERTAIN_RECONCILIATION_REQUIRED/);}));
+test('cancellation observation requires reservation and remains account scoped',()=>fixture(async(get)=>{await assert.rejects(get().recordCancellation('public-account','public-grant','public-order','acknowledged'),/CANCEL_OUTCOME_UNCERTAIN_RECONCILIATION_REQUIRED/);await get().reserve(request());await get().record('public-grant','public-intent','submitted','public-order');await get().reserveCancellation('public-account','public-grant','public-order');await get().recordCancellation('public-account','public-grant','public-order','uncertain');assert.equal(get().cancellationObservation('public-account','public-grant','public-order').outcome,'uncertain');assert.equal(get().cancellationObservation('other-account','public-grant','public-order'),null);}));

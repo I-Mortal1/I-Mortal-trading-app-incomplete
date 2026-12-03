@@ -1,0 +1,21 @@
+[package]
+name = "i_mortal_zk_verifier_diagnostic"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# Evaluation-only direct pin. Cargo.lock/transitive provenance and advisory
+# resolution are mandatory before ANY build. Never enable default prover/client.
+risc0-zkvm = { version = "=3.1.0", default-features = false, features = ["disable-dev-mode"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+debug = false
+panic = "abort"

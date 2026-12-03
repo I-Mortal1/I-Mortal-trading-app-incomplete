@@ -1,0 +1,3 @@
+@media(max-width:700px){
+ dialog button[data-close],dialog button.dialog-close,dialog button[aria-label^="Close" i],dialog button[id$="-close"]{display:none!important}
+}

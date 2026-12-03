@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {JSDOM} from 'jsdom';
+const root=resolve(process.argv[2]);
+const dom=new JSDOM(readFileSync(resolve(root,'index.html'),'utf8'),{url:'https://preview.invalid/index.html',runScripts:'outside-only',pretendToBeVisual:true});
+const w=dom.window,d=w.document,errors=[];w.addEventListener('error',e=>errors.push(e.message));
+w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+let played=0;w.HTMLMediaElement.prototype.play=function(){played++;return Promise.resolve();};w.HTMLMediaElement.prototype.pause=function(){};
+w.eval(readFileSync(resolve(root,'native-preview.js'),'utf8'));
+const screen=d.querySelector('#intro-screen');assert.equal(screen.open,true);assert.equal(played,1);assert.equal(d.querySelector('#intro-video source').getAttribute('src'),'intro.mp4');
+d.querySelector('#intro-video').dispatchEvent(new w.Event('ended'));await new Promise(r=>setTimeout(r,30));assert.equal(screen.open,false);assert.equal(d.body.classList.contains('intro-playing'),false);assert.deepEqual(errors,[]);
+w.dispatchEvent(new w.Event('pagehide'));await new Promise(r=>setTimeout(r,20));w.close();console.log('Bundled intro opens, starts playback, and exits cleanly at video end; actual iOS decoding remains device-tested');

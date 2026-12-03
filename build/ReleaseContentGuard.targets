@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <IMortalReleaseGuardRoot Condition="'$(IMortalReleaseGuardRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</IMortalReleaseGuardRoot>
+    <IMortalReleasePython Condition="'$(IMortalReleasePython)' == '' and '$(OS)' == 'Windows_NT'">python</IMortalReleasePython>
+    <IMortalReleasePython Condition="'$(IMortalReleasePython)' == ''">python3</IMortalReleasePython>
+  </PropertyGroup>
+  <Target Name="IMortalCheckReleaseSources" BeforeTargets="CoreCompile" Condition="'$(Configuration)' == 'Release' and '@(Compile)' != ''">
+    <PropertyGroup><_IMortalGuardIntermediate>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)', '$(MSBuildProjectDirectory)'))</_IMortalGuardIntermediate></PropertyGroup>
+    <Error Condition="!Exists('$(IMortalReleaseGuardRoot)/tools/release-hardening/audit-dotnet-release-inputs.py')" Text="IMORTAL_RELEASE_CONTENT_GUARD_REQUIRED" />
+    <WriteLinesToFile File="$(_IMortalGuardIntermediate)/imortal-release-sources.txt" Lines="@(Compile-&gt;'%(FullPath)')" Overwrite="true" Encoding="UTF-8" />
+    <Exec Command="&quot;$(IMortalReleasePython)&quot; -I -B -X &quot;pycache_prefix=$(_IMortalGuardIntermediate)/imortal-guard-cache&quot; &quot;$(IMortalReleaseGuardRoot)/tools/release-hardening/audit-dotnet-release-inputs.py&quot; --manifest &quot;$(_IMortalGuardIntermediate)/imortal-release-sources.txt&quot;" />
+  </Target>
+  <Target Name="IMortalCheckReleasePublishContent" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup><_IMortalGuardIntermediate>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)', '$(MSBuildProjectDirectory)'))</_IMortalGuardIntermediate></PropertyGroup>
+    <Error Condition="!Exists('$(IMortalReleaseGuardRoot)/tools/release-hardening/audit-dotnet-release-inputs.py')" Text="IMORTAL_RELEASE_CONTENT_GUARD_REQUIRED" />
+    <Exec Command="&quot;$(IMortalReleasePython)&quot; -I -B -X &quot;pycache_prefix=$(_IMortalGuardIntermediate)/imortal-guard-cache&quot; &quot;$(IMortalReleaseGuardRoot)/tools/release-hardening/audit-dotnet-release-inputs.py&quot; --publish-directory &quot;$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))&quot;" />
+  </Target>
+</Project>

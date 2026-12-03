@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <IMortalManagedPrivateBase Condition="'$(IMortalManagedPrivateBase)' == ''">$([System.IO.Path]::GetTempPath())</IMortalManagedPrivateBase>
+  </PropertyGroup>
+  <Target Name="IMortalRequireManagedPublishTools" BeforeTargets="PrepareForPublish" Condition="'$(Configuration)' == 'Release'">
+    <!-- AssemblyName defaults may be assigned after the .props import. -->
+    <PropertyGroup>
+      <_IMortalPublishDirectory>$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))</_IMortalPublishDirectory>
+      <_IMortalPublishProfile></_IMortalPublishProfile>
+      <_IMortalPublishProfile Condition="'$(AssemblyName)' == 'IMortal.AccountAuthentication.Host'">authentication-host</_IMortalPublishProfile>
+      <_IMortalPublishProfile Condition="'$(AssemblyName)' == 'IMortal.WindowsDeviceHost'">desktop</_IMortalPublishProfile>
+      <_IMortalPublishProfile Condition="'$(AssemblyName)' == 'I-Mortal.TrustBroker'">core</_IMortalPublishProfile>
+    </PropertyGroup>
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and ('$(PublishSingleFile)' == 'true' or '$(PublishTrimmed)' == 'true')" Text="MANAGED_PREBUNDLE_HARDENING_REQUIRED: use a reviewed pre-bundle pipeline; post-publish obfuscation cannot certify trimmed/single-file output." />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and Exists('$(_IMortalPublishDirectory)/native-obfuscation-inventory.json')" Text="FRESH_UNHARDENED_PUBLISH_REQUIRED" />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and ('$(IMortalObfuscarTool)' == '' or !Exists('$(IMortalObfuscarTool)'))" Text="PINNED_OBFUSCAR_TOOL_REQUIRED" />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and '$(IMortalObfuscarToolSha256)' == ''" Text="EXPLICIT_TRANSFORMER_PIN_REQUIRED" />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(IMortalObfuscarToolSha256)', '\A[0-9a-f]{64}\z'))" Text="TRANSFORMER_PIN_FORMAT_REQUIRED" />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and ('$(IMortalManagedFramework)' == '' or !Exists('$(IMortalManagedFramework)'))" Text="MANAGED_FRAMEWORK_REQUIRED" />
+    <Error Condition="'$(_IMortalPublishProfile)' != '' and !Exists('$(IMortalReleaseGuardRoot)/tools/release-hardening/harden-managed-publish.py')" Text="MANAGED_PUBLISH_GUARD_REQUIRED" />
+  </Target>
+  <Target Name="IMortalHardenPublishedManaged" BeforeTargets="IMortalCheckReleasePublishContent" DependsOnTargets="IMortalRequireManagedPublishTools" Condition="'$(Configuration)' == 'Release' and ('$(AssemblyName)' == 'IMortal.AccountAuthentication.Host' or '$(AssemblyName)' == 'IMortal.WindowsDeviceHost' or '$(AssemblyName)' == 'I-Mortal.TrustBroker')">
+    <PropertyGroup>
+      <_IMortalManagedExtraArgs Condition="'$(IMortalManagedAdditionalFramework)' != ''">--additional-framework &quot;$(IMortalManagedAdditionalFramework)&quot;</_IMortalManagedExtraArgs>
+      <_IMortalManagedCache>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)', '$(MSBuildProjectDirectory)'))/managed-publish-cache</_IMortalManagedCache>
+    </PropertyGroup>
+    <Exec Command="&quot;$(IMortalReleasePython)&quot; -I -B -X &quot;pycache_prefix=$(_IMortalManagedCache)&quot; &quot;$(IMortalReleaseGuardRoot)/tools/release-hardening/harden-managed-publish.py&quot; --publish-root &quot;$([System.IO.Path]::GetFullPath('$(PublishDir)', '$(MSBuildProjectDirectory)'))&quot; --profile &quot;$(_IMortalPublishProfile)&quot; --tool &quot;$(IMortalObfuscarTool)&quot; --tool-sha256 &quot;$(IMortalObfuscarToolSha256)&quot; --framework &quot;$(IMortalManagedFramework)&quot; --private-base &quot;$(IMortalManagedPrivateBase)&quot; $(_IMortalManagedExtraArgs)" />
+  </Target>
+</Project>

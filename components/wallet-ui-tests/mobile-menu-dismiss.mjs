@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {resolve} from 'node:path';import {pathToFileURL} from 'node:url';import {readFile} from 'node:fs/promises';
+const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../account-authentication-host/wwwroot/',import.meta.url);
+const {mountMobileMenuDismiss}=await import(new URL('mobile-menu-dismiss.mjs',root));
+const dom=new JSDOM('<dialog id="parent"><button aria-label="Close settings">×</button><p>Background</p></dialog><dialog id="child"><button data-close>×</button><input><p>Background</p></dialog>');const w=dom.window,d=w.document;let mobile=true,closed=0;
+w.matchMedia=()=>({matches:mobile});w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));closed++;};
+for(const dialog of d.querySelectorAll('dialog')){dialog.getBoundingClientRect=()=>({left:20,top:20,right:200,bottom:200});dialog.querySelector('button').onclick=()=>dialog.close();}
+const parent=d.querySelector('#parent'),child=d.querySelector('#child');parent.open=true;child.open=true;mountMobileMenuDismiss(d);
+const tap=(target,x=50,y=50)=>{for(const type of ['pointerdown','pointerup'])target.dispatchEvent(new w.MouseEvent(type,{bubbles:true,clientX:x,clientY:y,button:0}));};
+tap(child.querySelector('p'));tap(child.querySelector('p'));assert.equal(child.open,false);assert.equal(parent.open,true);assert.equal(closed,1);
+parent.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));assert.equal(parent.open,true,'same double gesture must not close parent too');
+child.open=true;await new Promise(r=>setTimeout(r,0));tap(child.querySelector('input'));tap(child.querySelector('input'));assert.equal(child.open,true);
+tap(child,2,2);assert.equal(child.open,false);assert.equal(parent.open,true);
+child.open=true;await new Promise(r=>setTimeout(r,0));mobile=false;tap(child,2,2);assert.equal(child.open,true);child.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));assert.equal(child.open,true);
+mobile=true;child.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true,clientX:2,clientY:2}));child.dispatchEvent(new w.MouseEvent('pointerup',{bubbles:true,clientX:150,clientY:150}));assert.equal(child.open,true,'scroll/drag does not dismiss');
+const plain=d.createElement('dialog');plain.innerHTML='<p>Background</p>';plain.getBoundingClientRect=()=>({left:20,top:20,right:200,bottom:200});d.body.append(plain);plain.open=true;await new Promise(r=>setTimeout(r,0));tap(plain,2,2);assert.equal(plain.open,false,'dialog without close control still dismisses');
+const css=await readFile(new URL('mobile-menu-dismiss.css',root),'utf8');assert.match(css,/@media\(max-width:700px\)/);assert.match(css,/display:none!important/);
+for(const name of ['wallet.html','performance.html',root.href.includes('artifacts/')?'account-access.html':'index.html'])assert.match(await readFile(new URL(name,root),'utf8'),/mobile-menu-dismiss.mjs/);
+dom.window.close();console.log('Mobile: outside tap, double tap, nested-menu return, existing close handler, interactive-field protection, drag protection and desktop isolation passed.');

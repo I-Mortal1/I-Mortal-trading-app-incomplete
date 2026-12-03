@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <UseAppHost>false</UseAppHost>
+  </PropertyGroup>
+  <Target Name="RequireTransformedDesktop" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(CandidateDirectory)' == '' or !Exists('$(CandidateDirectory)/native-obfuscation-inventory.json')" Text="EXPLICIT_TRANSFORMED_DESKTOP_REQUIRED" />
+  </Target>
+  <ItemGroup>
+    <Reference Include="IMortal.WindowsDeviceHost"><HintPath>$(CandidateDirectory)/IMortal.WindowsDeviceHost.dll</HintPath></Reference>
+  </ItemGroup>
+  <Import Project="../../build/I_MortalBuildAdmission.targets" />
+</Project>

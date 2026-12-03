@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {readFile} from 'node:fs/promises';
+const root=process.argv[2]?new URL('file://'+process.argv[2]+'/'):new URL('../account-authentication-host/wwwroot/',import.meta.url);
+const dom=new JSDOM(await readFile(new URL('wallet.html',root),'utf8'),{url:'https://localhost:7443/wallet.html'}),w=dom.window;
+for(const key of ['window','document','location','Event','CustomEvent'])globalThis[key]=key==='window'?w:w[key];
+w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+const address='0x'+'1'.repeat(40),calls=[];
+const transport={postMessage:async message=>{calls.push(message);return {channel:message.channel,id:message.id,ok:true,result:message.method.endsWith('prepare')?{requestId:'test',summary:'Native exact transaction summary',requiresFreshBiometric:true,submitted:false,expiresAt:Date.now()+60000}:{submitted:true,status:'pending',reference:'0xtest'}};}};
+globalThis.imortalLinuxTrading=w.imortalLinuxTrading=transport;
+let walletReply={deviceEnrollmentVerified:false,address:null,canTransact:false};
+globalThis.fetch=async path=>({ok:true,json:async()=>path==='/auth/web/csrf'?{token:'fixture'}:walletReply});
+let action='send';
+const {bindWalletExecution}=await import(new URL('wallet-execution-ui.js',root));
+bindWalletExecution({getAction:()=>action,getSend:()=>({action:'send',network:'eth',token:{symbol:'ETH',network:'eth'},amount:'1',recipient:address}),getSwap:()=>({})});
+const tick=()=>new Promise(r=>setTimeout(r,0));
+document.getElementById('transaction-prepare').click();await tick();await tick();
+const review=document.getElementById('wallet-execution-review');assert.equal(review.open,true);assert.match(review.textContent,/Native exact/);assert.equal(calls.length,1);
+review.querySelector('.primary').click();await tick();await tick();assert.equal(calls.length,2);assert.match(review.textContent,/Submitted for blockchain verification\. Reference: 0xtest/);assert.equal(calls[1].payload.requestId,'test');
+review.close();action='receive';window.dispatchEvent(new w.CustomEvent('imortal-transaction-open'));await tick();await tick();
+assert.match(document.getElementById('receive-address').textContent,/No verified receiving address/);assert.equal(document.querySelector('#receive-address img'),null);assert.equal(document.getElementById('transaction-prepare').hidden,true);
+w.dispatchEvent(new w.Event('imortal-session-ended'));assert.match(document.getElementById('receive-address').textContent,/fresh account verification/);assert.equal(review.querySelector('.primary').disabled,true);assert.equal(review.textContent.includes('0xtest'),false);
+const network=document.getElementById('transaction-network');
+network.append(new w.Option('Base','base'));
+network.value='base';
+const receive=document.getElementById('receive-address');
+walletReply={deviceEnrollmentVerified:true,accountType:'signer-enrollment-only',signerAddresses:{ethereum:address},walletAddresses:null,canTransact:false,network:'base'};
+w.dispatchEvent(new w.CustomEvent('imortal-transaction-open'));await tick();await tick();
+assert.match(receive.textContent,/No verified receiving address/);
+assert.equal(receive.textContent.includes(address),false);
+assert.equal(receive.querySelector('button').hidden,true);
+const baseAddress=process.argv[3]??address;
+assert.match(baseAddress,/^0x[0-9a-fA-F]{40}$/);
+// A wallet provisioned for a different network must not unlock Base receiving.
+walletReply={deviceEnrollmentVerified:true,address:baseAddress,canTransact:true,network:'eth'};
+w.dispatchEvent(new w.CustomEvent('imortal-transaction-open'));await tick();await tick();
+assert.match(receive.textContent,/No verified receiving address/);
+assert.equal(receive.textContent.includes(baseAddress),false);
+assert.equal(receive.querySelector('button').hidden,true);
+walletReply={deviceEnrollmentVerified:true,address:baseAddress,canReceive:true,canTransact:false,network:'base'};
+w.dispatchEvent(new w.CustomEvent('imortal-transaction-open'));await tick();await tick();
+assert.equal(receive.querySelector('p').textContent,baseAddress);
+assert.equal(receive.querySelector('button').hidden,false);
+assert.equal(calls.length,2);
+w.dispatchEvent(new w.Event('imortal-session-ended'));
+assert.equal(receive.textContent.includes(baseAddress),false);
+assert.equal(receive.querySelector('button').hidden,true);
+if(process.argv[4]){
+ const {createDisposableBaseWallet}=await import(process.argv[5]??'../wallet-contracts/evm/test/disposable-base-wallet.test.mjs');
+ const createButton=document.createElement('button');
+ createButton.textContent='Create fixture wallet';
+ document.body.append(createButton);
+ const created=new Promise((resolve,reject)=>{
+  createButton.addEventListener('click',()=>{
+   createDisposableBaseWallet(process.argv[4]).then(wallet=>{
+    walletReply={deviceEnrollmentVerified:true,address:wallet,canReceive:true,canTransact:false,network:'base'};
+    w.dispatchEvent(new w.CustomEvent('imortal-transaction-open'));
+    resolve(wallet);
+   },reject);
+  },{once:true});
+ });
+ createButton.click();
+ const createdAddress=await created;
+ await tick();await tick();
+ assert.equal(receive.querySelector('p').textContent,createdAddress);
+ assert.equal(receive.querySelector('button').hidden,false);
+ assert.equal(calls.length,2);
+ w.dispatchEvent(new w.Event('imortal-session-ended'));
+ assert.equal(receive.textContent.includes(createdAddress),false);
+ assert.equal(receive.querySelector('button').hidden,true);
+ createButton.remove();
+ console.log('Passed test-only wallet creation click and receive refresh.');
+}
+w.close();console.log('Passed wallet review, receipt display, and Base receiving address checks.');

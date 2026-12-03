@@ -1,0 +1,17 @@
+import {softwareInspection} from './inspection-fixture.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes,createHash,createPrivateKey,createPublicKey,createECDH} from 'node:crypto';
+import {recognizedSecretText} from '../src/recognized-secret-text.mjs';
+import {publicToolData} from '../src/llm-auth-boundary.mjs';
+import {createBankrConversation} from './model-broker-fixture.mjs';
+import {createBankrInterpreter} from './model-broker-fixture.mjs';
+const alphabet='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz',hash=value=>createHash('sha256').update(value).digest();
+function base58(raw){let n=BigInt('0x'+raw.toString('hex')),out='';while(n){out=alphabet[Number(n%58n)]+out;n/=58n;}let zeros=0;while(zeros<raw.length&&raw[zeros]===0)zeros++;return '1'.repeat(zeros)+out;}
+function checkEncoded(raw){return base58(Buffer.concat([raw,hash(hash(raw)).subarray(0,4)]));}
+async function blocked(text){let calls=0;const config={model:'fixture',resolveCredential:async()=>{calls++;throw Error('unexpected access');},fetchImpl:async()=>{calls++;throw Error('unexpected egress');}};await assert.rejects(createBankrConversation(config).respond({accountId:'a',sessionId:'s'},text,{read(){}}),/CHAT_SECRET_REJECTED/);await assert.rejects(createBankrInterpreter(config).propose({accountId:'a',sessionId:'s'},text),/CHAT_SECRET_REJECTED/);assert.equal(calls,0);assert.throws(()=>publicToolData({message:text}),/CHAT_DATA_UNAVAILABLE/);}
+function solana(leadingZeros){const seed=randomBytes(32);seed.fill(0,0,leadingZeros);const encoded=Buffer.concat([Buffer.from('302e020100300506032b657004220420','hex'),seed]),key=createPrivateKey({key:encoded,format:'der',type:'pkcs8'}),pub=createPublicKey(key).export({format:'der',type:'spki'}).subarray(-32);const raw=Buffer.concat([seed,pub]);seed.fill(0);encoded.fill(0);return raw;}
+test('Base58 Solana keypairs with and without leading zero bytes never reach either gateway',async()=>{for(const leadingZeros of [0,8,16]){const raw=solana(leadingZeros);try{await blocked(base58(raw));}finally{raw.fill(0);}}});
+test('Bitcoin mainnet/testnet BIP32 and SLIP132 private encodings are withheld',async()=>{for(const version of ['0488ade4','049d7878','04b2430c','0295b005','02aa7a99','04358394','044a4e28','045f18bc','024285b5','02575048']){const raw=Buffer.alloc(78);Buffer.from(version,'hex').copy(raw);randomBytes(32).copy(raw,13);randomBytes(32).copy(raw,46);try{await blocked(checkEncoded(raw));await blocked(Buffer.concat([raw,hash(hash(raw)).subarray(0,4)]).toString('base64'));}finally{raw.fill(0);}}});
+test('public Bitcoin extended keys and public Solana addresses are preserved',()=>{const curve=createECDH('secp256k1');curve.generateKeys();for(const version of ['0488b21e','049d7cb2','04b24746','0295b43f','02aa7ed3','043587cf','044a5262','045f1cf6','024289ef','02575483']){const raw=Buffer.alloc(78);Buffer.from(version,'hex').copy(raw);randomBytes(32).copy(raw,13);curve.getPublicKey(null,'compressed').copy(raw,45);assert.equal(recognizedSecretText(checkEncoded(raw)),false);}assert.equal(recognizedSecretText(base58(solana(0).subarray(32))),false);});
+test('unregistered and non-Base58 identifiers are not falsely classified as supported private keys',()=>{const text=checkEncoded(Buffer.alloc(78));assert.equal(recognizedSecretText(text),false);assert.equal(recognizedSecretText('O0Il'.repeat(30)),false);});
